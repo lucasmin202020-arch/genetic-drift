@@ -322,7 +322,7 @@ func _build_hub() -> void:
 
 	var title := Label.new()
 	hub_title = title
-	title.text = "Info"
+	title.text = "Learn"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", _ui_font(800))
 	title.add_theme_font_size_override("font_size", 34)
@@ -353,7 +353,7 @@ func _build_hub() -> void:
 	gap2.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap2)
 
-	var back := _make_button(_exit_button_text("Back to Menu"), Color(0.32, 0.32, 0.35), Vector2(220, 46), 17)
+	var back := _make_button(_exit_button_text("←  Back to modes"), Color(0.32, 0.32, 0.35), Vector2(220, 46), 17)
 	var back_wrap := CenterContainer.new()
 	back_wrap.add_child(back)
 	col.add_child(back_wrap)
@@ -509,7 +509,7 @@ func _build_page() -> void:
 	page_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(page_title)
 
-	var menu := _make_button(_exit_button_text("Main Menu"), Color(0.22, 0.22, 0.25), Vector2(130, 40), 14)
+	var menu := _make_button(_exit_button_text("Exit to modes"), Color(0.22, 0.22, 0.25), Vector2(130, 40), 14)
 	menu.pressed.connect(_leave)
 	header.add_child(menu)
 
@@ -1760,7 +1760,7 @@ func _e_speed() -> Array:
 	return [
 		T(_h("Speed and controls") + """
 
-The speed slider scales the whole simulation uniformly — five settings from 0.25× to 1.25×. It never favours any trait; it only changes how fast time passes. A run at high speed is the same run, just faster."""),
+The speed slider scales the whole simulation uniformly: from 0.25× to 1.25× in Presets and Drift Events, and from ¼× to 3× in the Sandbox (the amber slider, or the - and + keys). It never favours any trait; it only changes how fast time passes. A run at high speed is the same run, just faster."""),
 		C("A GOOD HABIT", "Before pressing anything, write down the tracker numbers. Then trigger the event and compare. Drift Events does this for you; in the Sandbox the Last event card in the Events tab does it too.", COL_GREEN),
 	]
 
@@ -1916,7 +1916,9 @@ func _e_sandbox() -> Array:
 
 [b]World[/b] — population cap, lifespan, breeding rest and wander speed. Each changes every blob equally.
 
-[b]Data[/b] — a graph for Color, Shape or Eyes with event lines, the allele tracker, the last event's before and after, and a log."""),
+[b]Data[/b] — a graph for Color, Shape or Eyes with event lines, the allele tracker, the last event's before and after, and a log.
+
+[b]Goals[/b] — there's no win or lose in the Sandbox. Six optional challenges (like First fixation or Island life) give you something to aim for, and each card says how to get it and what it shows."""),
 		C("STILL PURE DRIFT", "Nothing kills by trait: meteors hit places and events pick at random. Spawning is gene flow, and walls make isolated populations. No version is ever better.", COL_AMBER),
 		C("TRY THIS", "Split the lab with a wall from edge to edge and wait. Each side usually fixes a different color. Then knock the wall down and watch gene flow mix them again.", COL_GREEN),
 	]

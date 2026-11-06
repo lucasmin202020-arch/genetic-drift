@@ -115,7 +115,7 @@ func _build_ui():
 	header.add_theme_constant_override("separation", 16)
 	col.add_child(header)
 
-	var back := _make_button("← Menu", Color(0.25, 0.25, 0.28), Vector2(140, 44), 17)
+	var back := _make_button("← Modes", Color(0.25, 0.25, 0.28), Vector2(140, 44), 17)
 	back.pressed.connect(_to_menu)
 	header.add_child(back)
 

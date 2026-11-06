@@ -19,11 +19,12 @@ extends Node2D
 #    Lab        left, LAB rect. Background, walls, craters and aim overlays are
 #               drawn in code (LabBack under the blobs, LabFront over them).
 #    HUD        above the lab: the tool hint strip, then stats + share bar.
-#    Side panel right, 300 px: header (Menu / Guide / Info), Play + New world,
+#    Side panel right, 300 px: header (Modes / Guide / Learn), Play + New world,
 #               speed, then five tabs: Tools, Events, World, Data, Goals.
 #    Setup card on first load and on "New world": starting size + trait mix.
 #
-#  KEYS   Space play/pause   1-5 pick a tool   Esc unpin / cancel a wall
+#  KEYS   Space play/pause   1-5 pick a tool   - / + time speed
+#         Esc unpin / cancel a wall
 #
 #  SETUP:
 #    1. Open res://Scenes/Sandbox.tscn (provided). The root node "Sandbox"
@@ -123,6 +124,7 @@ const CELL := 20.0
 # --- SPEED ---
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 3.0]
 const SPEED_LABELS := ["¼×", "½×", "1×", "2×", "3×"]
+const SPEED_WORDS := ["very slow", "slow", "normal", "fast", "very fast"]
 
 # --- WORLD STATE ---
 var world_ready: bool = false
@@ -190,13 +192,33 @@ var prev_present: Array = []
 var data_timer: float = 0.0
 
 # --- GOALS ---
+# desc = what has to happen, tip = how to make it likely, shows = the drift
+# idea you just watched happen. All three appear on the Goals tab.
 var goals: Array = [
-	{"id": "fix", "title": "First fixation", "desc": "Let any trait drift until one version is all that's left.", "done": false},
-	{"id": "underdog", "title": "The underdog", "desc": "A version that fell under 10% climbs back above 50%.", "done": false},
-	{"id": "comeback", "title": "Comeback", "desc": "After an event leaves 12 or fewer blobs, grow back to 40 (or your cap).", "done": false},
-	{"id": "fullhouse", "title": "Full house", "desc": "Keep all 8 versions alive for 2 minutes straight.", "done": false},
-	{"id": "islands", "title": "Island life", "desc": "Wall off two islands, each holding only one color, and not the same one.", "done": false},
-	{"id": "wipeout", "title": "Wipeout", "desc": "Erase the last blob of any version with a single meteor.", "done": false},
+	{"id": "fix", "title": "First fixation", "done": false,
+		"desc": "Wait until one trait has only one version left. Example: every blob is red, or every blob has one eye.",
+		"tip": "Fastest with a small Population cap (World tab).",
+		"shows": "Chance alone can wipe out variety. The winner wasn't better."},
+	{"id": "underdog", "title": "The underdog", "done": false,
+		"desc": "A version drops below 10% of the population, then climbs all the way back above 50%.",
+		"tip": "Needs at least 10 blobs. Rare, so let it run or try a small cap.",
+		"shows": "Being rare isn't a death sentence. Luck can carry a version up as well as down."},
+	{"id": "comeback", "title": "Comeback", "done": false,
+		"desc": "Use an event to cut the population from 10+ blobs down to 12 or fewer, then let it grow back to 40 (or to your cap, if it's lower).",
+		"tip": "A Bottleneck at 80% or more does it in one shot.",
+		"shows": "Numbers bounce back after a crash, but lost versions don't."},
+	{"id": "fullhouse", "title": "Full house", "done": false,
+		"desc": "Keep all 8 versions alive (3 colors, 3 shapes, 2 eye types) for 2 minutes in a row.",
+		"tip": "Raise the Population cap. Spawn a migrant if a version gets close to zero.",
+		"shows": "Big populations hold on to variety longer than small ones."},
+	{"id": "islands", "title": "Island life", "done": false,
+		"desc": "Build walls that close off two separate areas. Each area needs 4+ blobs that are all one color, and the two colors must be different.",
+		"tip": "Draw walls edge to edge (Wall tool), then wait for each side to drift.",
+		"shows": "Populations cut off from each other drift apart."},
+	{"id": "wipeout", "title": "Wipeout", "done": false,
+		"desc": "One meteor kills every remaining blob of a version, so it's gone in a single hit.",
+		"tip": "Find a rare version that's clumped together, then aim the Meteor tool.",
+		"shows": "One random event can erase a version for good."},
 ]
 var low_flags: Array = []
 var comeback_armed: bool = false
@@ -229,7 +251,8 @@ var share_lbl: Label
 var toast_box: VBoxContainer
 
 var play_btn: Button
-var speed_btns: Array = []
+var speed_slider: SpeedSlider
+var speed_val_lbl: Label
 var tab_btns: Array = []
 var tab_pages: Array = []
 var tab_scroll: ScrollContainer
@@ -546,7 +569,7 @@ class BlobCard extends Node2D:
 # ===========================================================================
 class TraitGraph extends Control:
 	var host = null
-	const GUTTER := 34.0
+	const GUTTER := 38.0
 
 	func _draw():
 		var full_w: float = size.x
@@ -653,6 +676,74 @@ class ToolButton extends Button:
 		var tw: float = font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		draw_string(font, Vector2((size.x - tw) * 0.5, size.y - 9.0), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)
 		draw_string(font, Vector2(6, 14), str(key_no), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.55, 0.55, 0.62))
+
+# Time speed: a notched amber track with one stop per SPEEDS entry and the
+# labels underneath. Drawn in code so it can't be mistaken for the blue World
+# sliders, which change the rules; this one only changes how fast time runs.
+# Click a stop or drag the knob; it always snaps to a stop.
+class SpeedSlider extends Control:
+	signal changed(idx: int)
+	var labels: Array = []
+	var idx: int = 0
+	var font: Font = null
+	var dragging: bool = false
+	const PAD := 12.0
+	const TRACK_Y := 10.0
+	const KNOB := Color(0.95, 0.78, 0.38)
+
+	func _ready():
+		custom_minimum_size = Vector2(0, 34)
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _stop_x(i: int) -> float:
+		var n: int = max(1, labels.size() - 1)
+		return PAD + (size.x - PAD * 2.0) * float(i) / float(n)
+
+	func _nearest(x: float) -> int:
+		var best: int = 0
+		for i in range(labels.size()):
+			if absf(_stop_x(i) - x) < absf(_stop_x(best) - x):
+				best = i
+		return best
+
+	func set_index(i: int):
+		idx = clampi(i, 0, labels.size() - 1)
+		queue_redraw()
+
+	func _pick(x: float):
+		var i: int = _nearest(x)
+		if i != idx:
+			set_index(i)
+			changed.emit(i)
+
+	func _gui_input(event):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			dragging = event.pressed
+			if event.pressed:
+				_pick(event.position.x)
+			accept_event()
+		elif event is InputEventMouseMotion and dragging:
+			_pick(event.position.x)
+			accept_event()
+
+	func _draw():
+		var a := Vector2(PAD, TRACK_Y)
+		var b := Vector2(size.x - PAD, TRACK_Y)
+		draw_line(a, b, Color(0.20, 0.20, 0.24), 8.0, true)
+		draw_line(a, Vector2(_stop_x(idx), TRACK_Y), Color(KNOB.r, KNOB.g, KNOB.b, 0.55), 8.0, true)
+		var f: Font = font if font else get_theme_default_font()
+		for i in range(labels.size()):
+			var x: float = _stop_x(i)
+			var on: bool = i == idx
+			draw_circle(Vector2(x, TRACK_Y), 3.0, KNOB if i <= idx else Color(0.42, 0.42, 0.48))
+			var col: Color = KNOB if on else Color(0.62, 0.62, 0.68)
+			var fs: int = 13
+			var tw: float = f.get_string_size(labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(f, Vector2(x - tw * 0.5, size.y - 2.0), labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var k := Vector2(_stop_x(idx), TRACK_Y)
+		draw_circle(k, 9.0, Color(0.10, 0.10, 0.12))
+		draw_circle(k, 7.5, KNOB)
+		draw_circle(k, 3.0, Color(0.10, 0.10, 0.12))
 
 # ===========================================================================
 #  LIFECYCLE
@@ -772,6 +863,7 @@ func create_world():
 		b.set_meta("gen", 0)
 	_log("New world: %d blobs" % n)
 	_set_running(true)
+	_refresh_alive()   # else the first graph sample sees an empty world and every line starts at 0%
 	_count_now()
 	for ti in range(3):
 		for v in range(latest_counts[ti].size()):
@@ -1034,6 +1126,12 @@ func _unhandled_input(event):
 			KEY_SPACE:
 				if world_ready:
 					_set_running(not running)
+				get_viewport().set_input_as_handled()
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_set_speed(speed_idx - 1)
+				get_viewport().set_input_as_handled()
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_set_speed(speed_idx + 1)
 				get_viewport().set_input_as_handled()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				_select_tool(event.keycode - KEY_1)
@@ -1666,24 +1764,24 @@ func _build_panel():
 	panel.add_child(pad)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	pad.add_child(col)
 
-	# header: menu / guide / info
+	# header: modes / guide / learn
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
 	col.add_child(header)
-	var back := _button("← Menu", GREY, Vector2(0, 34), 15)
+	var back := _button("← Modes", GREY, Vector2(0, 34), 15)
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	back.tooltip_text = "Leave the sandbox and go back to the main menu."
+	back.tooltip_text = "Leave the sandbox and go back to the list of modes."
 	back.pressed.connect(_to_menu)
 	header.add_child(back)
 	var guide := _amber_button("?  Guide", 84)
 	guide.tooltip_text = "Pause and read how every tool, event and setting works."
 	guide.pressed.connect(_open_guide)
 	header.add_child(guide)
-	var info := _amber_button("Info", 56)
-	info.tooltip_text = "Pause and open the full Info menu."
+	var info := _amber_button("Learn", 64)
+	info.tooltip_text = "Pause and open Learn: drift theory, how the lab works, and every scenario explained."
 	info.pressed.connect(_open_info)
 	header.add_child(info)
 
@@ -1691,40 +1789,37 @@ func _build_panel():
 	var run := HBoxContainer.new()
 	run.add_theme_constant_override("separation", 6)
 	col.add_child(run)
-	play_btn = _button("Pause", BLUE, Vector2(0, 40), 17)
+	play_btn = _button("Pause", BLUE, Vector2(0, 34), 17)
 	play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play_btn.tooltip_text = "Freeze or unfreeze time (Space). Tools still work while paused."
 	play_btn.pressed.connect(_on_play_pressed)
 	run.add_child(play_btn)
-	var neww := _button("New world", GREY, Vector2(118, 40), 15)
+	var neww := _button("New world", GREY, Vector2(118, 34), 15)
 	neww.tooltip_text = "Start over with a fresh population. You'll get the setup card again."
 	neww.pressed.connect(func(): _open_setup(true))
 	run.add_child(neww)
 	_style_play_button()
 
-	# speed
-	var sp_row := HBoxContainer.new()
-	sp_row.add_theme_constant_override("separation", 4)
-	col.add_child(sp_row)
+	# speed: its own amber slider, so it never looks like a World rule
+	var sp_head := HBoxContainer.new()
+	col.add_child(sp_head)
 	var sp_lbl := Label.new()
-	sp_lbl.text = "Speed"
-	sp_lbl.custom_minimum_size = Vector2(48, 0)
+	sp_lbl.text = "Time speed"
+	sp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp_lbl.add_theme_font_size_override("font_size", 13)
 	sp_lbl.add_theme_color_override("font_color", COL_DIM)
-	sp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sp_row.add_child(sp_lbl)
-	speed_btns = []
-	for i in range(SPEEDS.size()):
-		var b := Button.new()
-		b.text = SPEED_LABELS[i]
-		b.custom_minimum_size = Vector2(0, 28)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 14)
-		b.tooltip_text = "Run time at %s speed. Speeds everyone up equally." % SPEED_LABELS[i]
-		b.pressed.connect(_set_speed.bind(i))
-		sp_row.add_child(b)
-		speed_btns.append(b)
+	sp_head.add_child(sp_lbl)
+	speed_val_lbl = Label.new()
+	speed_val_lbl.add_theme_font_size_override("font_size", 13)
+	speed_val_lbl.add_theme_font_override("font", _font(750))
+	speed_val_lbl.add_theme_color_override("font_color", AMBER)
+	sp_head.add_child(speed_val_lbl)
+	speed_slider = SpeedSlider.new()
+	speed_slider.labels = SPEED_LABELS
+	speed_slider.font = _font(700)
+	speed_slider.tooltip_text = "Drag or click to change how fast time runs ( - and + keys work too). It speeds everyone up equally, so it never helps any trait."
+	speed_slider.changed.connect(_set_speed)
+	col.add_child(speed_slider)
 	_set_speed(speed_idx)
 
 	# tabs
@@ -1743,7 +1838,7 @@ func _build_panel():
 	for i in range(tab_names.size()):
 		var b := Button.new()
 		b.text = tab_names[i]
-		b.custom_minimum_size = Vector2(0, 30)
+		b.custom_minimum_size = Vector2(0, 28)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 13)
@@ -1760,7 +1855,7 @@ func _build_panel():
 
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tab_scroll.add_child(pages)
+	_add_scroll_content(tab_scroll, pages)
 
 	tab_pages = []
 	for builder in [_build_tools_tab, _build_events_tab, _build_world_tab, _build_data_tab, _build_goals_tab]:
@@ -1773,6 +1868,7 @@ func _build_panel():
 
 # --- TOOLS TAB ---
 func _build_tools_tab(page: VBoxContainer):
+	page.add_theme_constant_override("separation", 8)   # so the Inspect card fits without a scrollbar
 	page.add_child(_dim_text("Pick a tool, then use it in the lab. Keys 1 to 5 switch tools."))
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -2075,7 +2171,12 @@ func _refresh_log():
 
 # --- GOALS TAB ---
 func _build_goals_tab(page: VBoxContainer):
-	page.add_child(_dim_text("Optional challenges. They tick themselves off when they happen."))
+	var intro := _card()
+	page.add_child(intro)
+	var iv: VBoxContainer = intro.get_child(0)
+	iv.add_child(_heading("What's the goal here?"))
+	iv.add_child(_body_text("There's no win or lose. Change something, then watch what chance does with it."))
+	iv.add_child(_dim_text("Want a target? Try the optional challenges below. Each one ticks itself off when it happens."))
 	goal_count_lbl = Label.new()
 	goal_count_lbl.add_theme_font_size_override("font_size", 15)
 	goal_count_lbl.add_theme_color_override("font_color", AMBER)
@@ -2087,10 +2188,35 @@ func _build_goals_tab(page: VBoxContainer):
 		var vb: VBoxContainer = c.get_child(0)
 		var title := Label.new()
 		title.add_theme_font_size_override("font_size", 15)
+		title.add_theme_font_override("font", _font(750))
 		vb.add_child(title)
-		vb.add_child(_dim_text(g["desc"]))
-		goal_rows.append({"card": c, "title": title})
+		vb.add_child(_body_text(g["desc"]))
+		var progress := _dim_text("")
+		progress.add_theme_color_override("font_color", AMBER)
+		progress.visible = false
+		vb.add_child(progress)
+		vb.add_child(_goal_line("HOW", g["tip"], Color(0.42, 0.62, 0.95)))
+		vb.add_child(_goal_line("SHOWS", g["shows"], Color(0.42, 0.80, 0.48)))
+		goal_rows.append({"card": c, "title": title, "progress": progress})
 	page.add_child(_why_box("Goals say nothing about which trait is better. In every one of them, luck decides the winner."))
+
+# Small tag + text line inside a goal card.
+func _goal_line(tag: String, text: String, col: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var t := Label.new()
+	t.text = tag
+	t.custom_minimum_size = Vector2(46, 0)
+	t.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	t.add_theme_font_size_override("font_size", 11)
+	t.add_theme_font_override("font", _font(800))
+	t.add_theme_color_override("font_color", col)
+	row.add_child(t)
+	var l := _dim_text(text)
+	l.custom_minimum_size = Vector2(150, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	return row
 
 func _refresh_goals():
 	if goal_count_lbl == null:
@@ -2107,7 +2233,24 @@ func _refresh_goals():
 		else:
 			t.text = "○  " + g["title"]
 			t.add_theme_color_override("font_color", COL_TEXT)
-	goal_count_lbl.text = "%d / %d done" % [done, goals.size()]
+		var pl: Label = row["progress"]
+		var ptxt: String = "" if g["done"] else _goal_progress(g["id"])
+		pl.text = ptxt
+		pl.visible = ptxt != ""
+	goal_count_lbl.text = "%d of %d challenges done" % [done, goals.size()]
+
+# Live "how close am I" line for the goals that build up over time.
+func _goal_progress(id: String) -> String:
+	if not world_ready:
+		return ""
+	match id:
+		"fullhouse":
+			if fullhouse_time > 0.0:
+				return "All 8 alive for %s of 2:00" % _clock(fullhouse_time)
+		"comeback":
+			if comeback_armed:
+				return "Crash done. Now grow back to %d (you have %d)" % [min(40, max_population), latest_total]
+	return ""
 
 # ===========================================================================
 #  UI: REFRESH
@@ -2137,6 +2280,8 @@ func _refresh_live_ui():
 		chaos_lbl.text = ("Next event in %ds" % int(ceil(chaos_timer))) if chaos_on else "Off"
 	if current_tab == 3:
 		_refresh_tracker()
+	elif current_tab == 4:
+		_refresh_goals()
 
 func _select_tab(i: int):
 	current_tab = i
@@ -2149,6 +2294,8 @@ func _select_tab(i: int):
 	if i == 3:
 		_refresh_tracker()
 		_refresh_log()
+	elif i == 4:
+		_refresh_goals()
 
 func _select_tool(i: int):
 	tool = clampi(i, 0, TOOL_NAMES.size() - 1)
@@ -2175,10 +2322,12 @@ func _select_tool(i: int):
 	_refresh_tool_card()
 
 func _set_speed(i: int):
-	speed_idx = i
-	Engine.time_scale = SPEEDS[i]
-	for j in range(speed_btns.size()):
-		_style_tab(speed_btns[j], j == i)
+	speed_idx = clampi(i, 0, SPEEDS.size() - 1)
+	Engine.time_scale = SPEEDS[speed_idx]
+	if speed_slider:
+		speed_slider.set_index(speed_idx)
+	if speed_val_lbl:
+		speed_val_lbl.text = "%s  %s" % [SPEED_LABELS[speed_idx], SPEED_WORDS[speed_idx]]
 
 func _style_play_button():
 	var base: Color = BLUE if not running else GREY
@@ -2243,7 +2392,7 @@ func _build_setup_card():
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(vb)
+	_add_scroll_content(scroll, vb)
 
 	var title := Label.new()
 	title.text = "Sandbox"
@@ -2286,7 +2435,8 @@ func _build_setup_card():
 	var steps: Array = [
 		"Choose your starting blobs below, then press Create world.",
 		"Pick a tool on the right (Spawn, Meteor, Wall, Stir) and use it in the lab.",
-		"Open the Data tab to watch the shares drift, and Goals for challenges.",
+		"Open the Data tab to watch the shares drift.",
+		"There's no win or lose. Want a target? The Goals tab has six optional challenges.",
 	]
 	for i in range(steps.size()):
 		var row := HBoxContainer.new()
@@ -2380,7 +2530,7 @@ func _build_setup_card():
 	setup_cancel_btn = _button("Back to my world", GREY, Vector2(190, 46), 16)
 	setup_cancel_btn.pressed.connect(func(): setup_overlay.visible = false)
 	btns.add_child(setup_cancel_btn)
-	var menu := _button("Menu", GREY, Vector2(120, 46), 16)
+	var menu := _button("← Modes", GREY, Vector2(120, 46), 16)
 	menu.pressed.connect(_to_menu)
 	btns.add_child(menu)
 
@@ -2399,12 +2549,15 @@ func _open_guide():
 		{"label": "Tools", "bbcode": _guide_tools()},
 		{"label": "Events", "bbcode": _guide_events()},
 		{"label": "World", "bbcode": _guide_world()},
+		{"label": "Goals", "bbcode": _guide_goals()},
 		{"label": "Why drift", "bbcode": _guide_why()},
 	])
 
 func _guide_start() -> String:
 	return (
-		"[b]The sandbox is your own lab.[/b] There is no lesson and no end. You set up a population, then shape it however you like.\n\n"
+		"[b]The sandbox is your own lab.[/b] There is no lesson, no score and no end. You set up a population, then shape it however you like.\n\n"
+		+ "[b]What am I trying to do?[/b]\n"
+		+ "Experiment. Change one thing (a wall, a meteor, a smaller cap), then watch what chance does. If you want a target, the [b]Goals[/b] tab has six optional challenges.\n\n"
 		+ "[b]The basics[/b]\n"
 		+ "•  Blobs are born small and grow up in 9 seconds. Only adults breed.\n"
 		+ "•  Two adults bump → one baby. For each trait, the baby copies a random parent.\n"
@@ -2412,7 +2565,7 @@ func _guide_start() -> String:
 		+ "[b]The panel[/b]\n"
 		+ "•  [b]Play / Pause[/b] (or Space) freezes time. Tools still work while paused.\n"
 		+ "•  [b]New world[/b] brings back the setup card.\n"
-		+ "•  [b]Speed[/b] runs time from ¼× to 3×, equally for everyone.\n"
+		+ "•  [b]Time speed[/b] (the amber slider, or the - and + keys) runs time from ¼× to 3×, equally for everyone.\n"
 		+ "•  Tabs: [b]Tools[/b], [b]Events[/b], [b]World[/b], [b]Data[/b], [b]Goals[/b].\n\n"
 		+ "[b]Above the lab[/b]\n"
 		+ "•  The amber strip says what your current tool does.\n"
@@ -2450,8 +2603,15 @@ func _guide_world() -> String:
 		+ "•  The [b]graph[/b] keeps the whole run. Red lines are events.\n"
 		+ "•  The [b]allele tracker[/b] shows each version's share and count. LOST means gone for good (unless you spawn it back). FIXED means it's the only one left.\n"
 		+ "•  The [b]event log[/b] lists what happened and when.\n\n"
-		+ "[b]Goals tab[/b]\nSix optional challenges, like getting an underdog from under 10% to over 50%. They tick off on their own."
+		+ "[b]Goals tab[/b]\nSix optional challenges. See the Goals page of this guide."
 	)
+
+func _guide_goals() -> String:
+	var t: String = "Goals are [b]optional[/b]. There's no score and nothing to unlock. Each one is a drift idea you get to watch happen, and each ticks itself off the moment it does.\n\n"
+	for g in goals:
+		t += "[b]%s[/b]\n%s\n[i]How:[/i] %s\n[i]Shows:[/i] %s\n\n" % [g["title"], g["desc"], g["tip"], g["shows"]]
+	t += "Finished goals stay ticked when you press [b]New world[/b]. They only reset when you leave the Sandbox."
+	return t
 
 func _guide_why() -> String:
 	return (
@@ -2460,7 +2620,7 @@ func _guide_why() -> String:
 		+ "That's why the sandbox has no tool that lets you pick a blob and kill it. Choosing who dies by their traits would be [b]selection[/b], a different force. Every way of killing here is random or hits a place, not a trait.\n\n"
 		+ "[b]Spawning[/b] is the one tool where you choose traits. In biology that's [b]gene flow[/b]: migrants arriving from another population. It changes the mix because new blobs came in, not because anyone was fitter.\n\n"
 		+ "[b]Walls[/b] create [b]isolated populations[/b]. Each island drifts on its own, and given time they usually end up different. Knock the wall down and gene flow pulls them back together.\n\n"
-		+ "Want the full theory? Press [b]Info[/b] for the drift lessons."
+		+ "Want the full theory? Press [b]Learn[/b] (top right) for the drift lessons."
 	)
 
 func _open_info():
@@ -2639,6 +2799,20 @@ func _slider_row(parent: VBoxContainer, title: String, lo: float, hi: float, ste
 	sl.value_changed.connect(func(nv):
 		v.text = fmt.call(nv)
 		cb.call(nv))
+
+# The scrollbar is drawn on top of the content, so cards used to run under
+# it (beta: numbers on the right of the World sliders were cut off). Pad the
+# content on the right, but only while the scrollbar is actually showing.
+func _add_scroll_content(scroll: ScrollContainer, content: Control):
+	var gutter := MarginContainer.new()
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_child(content)
+	scroll.add_child(gutter)
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	var fit := func():
+		gutter.add_theme_constant_override("margin_right", int(bar.size.x) + 6 if bar.visible else 0)
+	bar.visibility_changed.connect(fit)
+	fit.call()
 
 func _card() -> PanelContainer:
 	var p := PanelContainer.new()

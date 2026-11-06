@@ -445,7 +445,7 @@ func _on_back_to_menu():
 	get_tree().change_scene_to_file(_menu_scene_path())
 
 # ---------------------------------------------------------------------------
-#  HEADER ROW — "← Menu" | "?  About" | "Info". The side panel's VBox has no
+#  HEADER ROW — "← Presets" | "?  About" | "Learn". The side panel's VBox has no
 #  spare height (the caption box already sits at the bottom edge), so the two
 #  new buttons borrow width from the back button instead of taking a row of
 #  their own. game.gd puts the back button at index 0; it gets reparented into
@@ -461,9 +461,9 @@ func _build_help_button():
 	help_button.tooltip_text = "Pause and re-read what this scenario shows (Why) and how to run it (How)."
 	help_button.pressed.connect(_on_help_pressed)
 
-	info_button = _make_amber_button("Info", 62)
+	info_button = _make_amber_button("Learn", 68)
 	info_button.name = "InfoButton"
-	info_button.tooltip_text = "Pause and open the full Info menu — drift theory, how the lab works, every scenario."
+	info_button.tooltip_text = "Pause and open Learn: drift theory, how the lab works, and every scenario explained."
 	info_button.pressed.connect(_on_info_pressed)
 
 	# Find the back button game.gd made, and put it and the new buttons in
@@ -485,6 +485,8 @@ func _build_help_button():
 		vbox.move_child(row, idx)
 		back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		back.add_theme_font_size_override("font_size", 15)
+		# Say where it goes: lessons return to Presets, events to Events.
+		back.text = "← " + _menu_button_text()
 		row.add_child(back)
 	else:
 		vbox.add_child(row)

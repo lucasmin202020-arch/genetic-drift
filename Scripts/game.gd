@@ -440,7 +440,7 @@ func _build_back_button():
 	# Hide the old "Genetic Drift Lab" title — the back button replaces it.
 	_hide_title_label(get_node_or_null("UIPanel"))
 	var back := Button.new()
-	back.text = "← Menu"
+	back.text = "← Modes"
 	back.add_theme_font_size_override("font_size", 16)
 	vbox.add_child(back)
 	vbox.move_child(back, 0)   # very top of the panel

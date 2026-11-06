@@ -291,12 +291,19 @@ func _build_home() -> void:
 
 	home_title = Label.new()
 	title_lbl = home_title
-	home_title.text = "Genetic Drift Lab"
+	home_title.text = "DriftSim"
 	home_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	home_title.add_theme_font_override("font", _font(800))
 	home_title.add_theme_font_size_override("font_size", 54)
 	home_title.add_theme_color_override("font_color", Color(0.97, 0.97, 0.98))
 	col.add_child(home_title)
+
+	home_pitch = Label.new()
+	home_pitch.text = "The genetic drift lab: watch chance reshape a population."
+	home_pitch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	home_pitch.add_theme_font_size_override("font_size", 17)
+	home_pitch.add_theme_color_override("font_color", COL_DIM)
+	col.add_child(home_pitch)
 
 	_gap(col, 30)
 
@@ -328,7 +335,7 @@ func _build_home() -> void:
 	_gap(col, 14)
 
 	var learn := Button.new()
-	learn.text = "What is genetic drift?  ·  Info"
+	learn.text = "New to genetic drift?  Learn the basics →"
 	learn.flat = true
 	learn.add_theme_font_size_override("font_size", 15)
 	learn.add_theme_color_override("font_color", Color(COL_AMBER.r, COL_AMBER.g, COL_AMBER.b, 0.80))
@@ -731,7 +738,7 @@ func _make_info_bar() -> Button:
 	hb.add_child(icon)
 
 	var tl := Label.new()
-	tl.text = "Info & Explanations"
+	tl.text = "Learn  ·  theory and how-tos"
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl.add_theme_font_override("font", _font(750))
 	tl.add_theme_font_size_override("font_size", 17)
@@ -776,7 +783,7 @@ func _play_intro() -> void:
 	if modes.visible:
 		_play_cards_intro()
 		return
-	var items: Array = [home_title, home_start]
+	var items: Array = [home_title, home_pitch, home_start]
 	if home_hero != null:
 		items.insert(0, home_hero)
 	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
