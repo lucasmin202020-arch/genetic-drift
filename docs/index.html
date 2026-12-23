@@ -13,6 +13,9 @@
 	<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 	<meta name="theme-color" content="#1a1a1f">
 
+	<!-- visitor analytics (Umami, no cookies). Only counts visits on driftsim.app. -->
+	<script defer src="https://cloud.umami.is/script.js" data-website-id="33711a7b-4cff-49d4-964f-3a82e40e5e5c" data-domains="driftsim.app"></script>
+
 	<!-- link previews (Discord, iMessage, Slack, Twitter) -->
 	<meta property="og:type" content="website">
 	<meta property="og:url" content="https://driftsim.app/">
@@ -204,6 +207,10 @@
 					},
 				}).then(() => {
 					setStatusMode('hidden');
+					// lets analytics tell "opened the page" apart from "the sim finished loading"
+					if (window.umami) {
+						window.umami.track('sim-loaded');
+					}
 				}, displayFailureNotice);
 			}
 		}());
