@@ -75,9 +75,16 @@
 			float up = base.y - p.y;
 			vec4 pose = uPose[i];
 			vec2 q;
-			q.y = base.y - up / mix(1.0, pose.y, keep);
+			q.y = base.y - up / mix(1.0, up > 0.0 ? pose.y : 1.0, keep);   // reflections keep their height
 			q.x = base.x + (p.x - base.x - pose.z * up * keep) / mix(1.0, pose.x, keep);
 			q.x += pose.w * keep * h * 0.05 * sin(up / h * 5.0 + uEye2[i].w);
+			// a squashed blob can ask for picture that isn't there: fade out before the edge,
+			// or the last row of pixels smears into streaks
+			vec2 room = min(q - b.xy, b.zw - q);
+			if (b.x <= 0.5) room.x = b.z - q.x;
+			if (b.z >= uSize.x - 0.5) room.x = q.x - b.x;
+			if (b.w >= uSize.y - 0.5) room.y = q.y - b.y;
+			float inside = smoothstep(1.0, h * 0.10, min(room.x, room.y));
 			q = clamp(q, b.xy + 1.0, b.zw - 1.0);
 
 			float solid = textureLod(tMask, (q - b.xy + uAt[i].xy) / uAtlas, uLod).r;
@@ -107,7 +114,9 @@
 			if (lid > 0.001) c = mix(c, mix(lidColor(i, tint.x, q), lidColor(i, tint.y, q), k), lid);
 
 			// off the body, add only what the blob changes: its shadow, glow and reflection
-			vec3 spill = clamp(col + (c - dish(q)) * keep, 0.0, 1.0);
+			// (that is all low down; higher up, only picture noise is left to add)
+			float low = 1.0 - smoothstep(h * 0.25, h * 0.55, base.y - q.y);
+			vec3 spill = clamp(col + (c - dish(q)) * keep * inside * low, 0.0, 1.0);
 			col = mix(spill, c, solid);
 		}
 		outColor = vec4(col, 1.0);
@@ -340,7 +349,7 @@
 		let running = false, last = 0, slow = 0, frames = 0;
 		function frame(now) {
 			if (!running) return;
-			const gap = now - last;
+			const gap = Math.max(0, now - last);   // the first frame's clock can lag behind
 			last = now;
 			step(now, Math.min(gap, 50) / 1000);
 			draw();
