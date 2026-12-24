@@ -7,7 +7,7 @@ extends DriftEvent
 
 const POP := 12
 const GOLD := 3
-const ODDS := 4                       # measured over 300 golden babies: 23% took over
+const ODDS := 8                       # measured over 144 golden babies: 17 took over (12%)
 
 # Kept for the whole visit, so the odds get clearer the longer you play.
 static var tries := 0
@@ -24,7 +24,7 @@ var _score: Label
 func _plan() -> void:
 	dishes = [LabDish.round_dish(DISH_AT, 400).holds(POP, [4, 4, 4, 0])]
 	colors_used = 4
-	lifespan = 26.0
+	lifespan = 32.0
 	time_limit = 600.0
 	props = LabScenery.around_one_dish()
 
@@ -46,8 +46,8 @@ func _start_page() -> Array:
 func _guesses() -> Array:
 	return [
 		{"ask": "One golden blob among 12. How often does gold take over?",
-			"picks": [["", "Half the time"], ["", "About 1 in 4"], ["", "Never"]],
-			"reply": func(k): return [1 if k == 1 else 0, "About [b]1 in 4[/b]. It's only one blob in the dish, but it's the youngest, so it has the most time left."]},
+			"picks": [["", "Half the time"], ["", "About 1 in 8"], ["", "Never"]],
+			"reply": func(k): return [1 if k == 1 else 0, "About [b]1 in 8[/b]. It's one blob in a dish of 12, but also the youngest, so it has the most time left."]},
 		{"ask": "Gold did take over. Was it better?",
 			"picks": [["crown", "It must be"], ["coin", "No, lucky"]],
 			"reply": func(k): return [1 if k == 1 else 0, "Just lucky. Gold follows the same rules as everybody else."]},
@@ -178,14 +178,14 @@ func _how() -> Array:
 			["wheel", "No help", "From then on gold follows the same rules as everybody."],
 		], 96),
 		LearnKit.heading("What to do"),
-		LearnKit.rich("[b]1.[/b]  Make a golden baby. Click on it to follow it around.\n[b]2.[/b]  When gold dies out, try again. Do at least ten.\n[b]3.[/b]  Look at your score. Is it near 1 in 4?", 19),
+		LearnKit.rich("[b]1.[/b]  Make a golden baby. Click on it to follow it around.\n[b]2.[/b]  When gold dies out, try again. Do at least five.\n[b]3.[/b]  Look at your score. In the long run gold wins about 1 time in 8.", 19),
 	]
 
 func _why() -> Array:
 	return [
 		LearnKit.rich("Where do new colors come from in the first place? From [b]mutations[/b]: small copying mistakes when genes are passed on. Everybody has some. Most do nothing you'd ever notice.", 19),
 		LearnKit.big("A new mutation starts as [b]one copy[/b], in one single individual."),
-		LearnKit.rich("Remember Lesson 2: your chance of taking over is your share at the start. One newcomer in a group of 12 has a share of 1 in 12. Here it does a bit better, about 1 in 4, because it's the youngest and has the most time left to have babies. In a big group the chance is tiny, so nearly every mutation is lost, usually within a few generations.", 19),
+		LearnKit.rich("Remember Lesson 2: your chance of taking over is your share at the start. One newcomer in a group of 12 has a share of 1 in 12. Here it does a bit better, about 1 in 8, because it's the youngest and has the most time left to have babies. In a big group the chance is tiny, so nearly every mutation is lost, usually within a few generations.", 19),
 		LearnKit.wheel(),
 		LearnKit.beside("coin", "In 1968 Motoo Kimura noticed something neat. A bigger group makes [b]more[/b] mutations, but each has a [b]smaller[/b] chance. The two cancel out, so harmless changes pile up at a steady pace. Scientists use that as a clock to work out how long ago two species split.", true, 120),
 		LearnKit.rich("Even a [b]helpful[/b] mutation is usually lost while it's rare. Selection can only help once there are enough copies that bad luck can't wipe them out.", 19),

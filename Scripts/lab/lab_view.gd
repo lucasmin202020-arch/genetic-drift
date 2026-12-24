@@ -47,6 +47,7 @@ func _ready() -> void:
 	_place_camera()
 	get_viewport().size_changed.connect(_place_camera)
 	camera.make_current()
+	_use_step()
 	_bench = add_picture("bench.png", Rect2(0, 0, 1152, 648), -24.0, -50)
 	_place_camera()
 
@@ -58,6 +59,40 @@ func _place_camera() -> void:
 	if _bench:
 		(_bench.mesh as QuadMesh).size = vp * PX * 1.02
 		_bench.position = screen_point(vp * 0.5, -24.0)
+
+# ---------------------------------------------------------------------------
+#  SLOW COMPUTERS
+#  When frames keep taking too long, the 3D picture gets a little softer, one
+#  step at a time. Words and buttons always stay sharp.
+# ---------------------------------------------------------------------------
+const STEPS := [[Viewport.MSAA_4X, 1.0], [Viewport.MSAA_2X, 1.0], [Viewport.MSAA_2X, 0.8], [Viewport.MSAA_DISABLED, 0.75]]
+const TOO_SLOW := 0.027                  # seconds a frame, about 37 a second
+static var step := 0                     # remembered from one lab to the next
+var _watched := 0.0
+var _frames := 0
+var _last_tick := 0
+
+func _watch_speed() -> void:
+	var now := Time.get_ticks_usec()
+	var took := float(now - _last_tick) / 1000000.0
+	_last_tick = now
+	if took > 0.4:                       # still loading, or the tab was hidden
+		_watched = 0.0
+		_frames = 0
+		return
+	_watched += took
+	_frames += 1
+	if _watched < 2.0:
+		return
+	if _watched / float(_frames) > TOO_SLOW and step < STEPS.size() - 1:
+		step += 1
+		_use_step()
+	_watched = 0.0
+	_frames = 0
+
+func _use_step() -> void:
+	get_viewport().msaa_3d = STEPS[step][0]
+	get_viewport().scaling_3d_scale = STEPS[step][1]
 
 # A short knock, like something heavy landing.
 func shake(strength: float) -> void:
@@ -104,6 +139,8 @@ func _crowd(key: String, mesh: Mesh, mat: Material) -> Dictionary:
 	return _crowds[key]
 
 func _process(delta: float) -> void:
+	if OS.has_feature("web"):
+		_watch_speed()
 	var dt := minf(delta, 0.05)
 	for key in _crowds:
 		_crowds[key]["data"].clear()

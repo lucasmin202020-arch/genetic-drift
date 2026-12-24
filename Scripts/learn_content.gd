@@ -524,13 +524,13 @@ static func _new_color() -> Array:
 			["After", "rgbrgbnyrgbrgb", "one gold"],
 		], 44),
 		K.heading("What you'll see"),
-		K.text("Most of the time gold is gone within a minute. It has to grow up and have a baby before it dies, and that takes luck. But about 1 time in 4, gold takes over the whole dish."),
+		K.text("Gold is often gone within a minute or two. It has to grow up and have a baby before it dies, and that takes luck. But about 1 time in 8, gold takes over the whole dish."),
 		K.big("Most new mutations [b]vanish[/b]. A very few win, by luck alone."),
-		K.text("In this small dish gold's chance is pretty good. In a group of thousands it would be tiny. Even a [b]helpful[/b] mutation is usually lost while only one or two have it."),
-		K.beside("magnifier", "[b]Watch for[/b] the moment gold has its second blob. Two is much safer than one. Then try it ten times and look at your score.", true, 118),
+		K.text("In this small dish that chance is still pretty good. In a group of thousands it would be tiny. Even a [b]helpful[/b] mutation is usually lost while only one or two have it."),
+		K.beside("magnifier", "[b]Watch for[/b] the moment gold has its second blob. Two is much safer than one. Then try it a few more times and look at your score.", true, 118),
 		K.chat([
 			["blob-y1", "I took over the dish! I must be special."],
-			["blob-b2", "Three golden babies before you didn't make it. You were the lucky one."],
+			["blob-b2", "Seven golden babies before you didn't make it. You were the lucky one."],
 		]),
 	]
 
