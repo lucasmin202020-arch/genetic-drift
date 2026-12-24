@@ -4,7 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>DriftSim for teachers</title>
-	<meta name="description" content="Teach genetic drift with a free browser simulation: six guided lessons, four experiments, and a class activity.">
+	<meta name="description" content="Teach genetic drift with a free browser simulation: six guided lessons, six experiments, and a class activity.">
 	<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
 	<link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
 	<meta name="theme-color" content="#03204c">
@@ -24,8 +24,12 @@
 		.wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
 		header { position: relative; overflow: hidden; padding: 24px 0 clamp(215px, 27vw, 460px); background: linear-gradient(#032a66, #054a8c 70%); }
 		/* The picture hangs from the bottom edge so the words never sit on a blob. */
-		header::before { content: ""; position: absolute; left: 50%; bottom: -4vw; width: max(100%, 720px); aspect-ratio: 16 / 9; transform: translateX(-50%); background: url("../landing/still.webp") center / cover no-repeat; -webkit-mask: linear-gradient(transparent 4%, #000 42%); mask: linear-gradient(transparent 4%, #000 42%); }
-		header::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(transparent, #03204c); }
+		.picture { position: absolute !important; z-index: 0 !important; left: 50%; bottom: -4vw; width: max(100%, 720px); aspect-ratio: 16 / 9; transform: translateX(-50%); -webkit-mask: linear-gradient(transparent 4%, #000 42%); mask: linear-gradient(transparent 4%, #000 42%); }
+		.picture > img, .picture canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+		.picture canvas, #caps { opacity: 0; transition: opacity .5s; }
+		.picture canvas.on, canvas.on + #caps { opacity: 1; }
+		@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+		header::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; pointer-events: none; background: linear-gradient(transparent, #03204c); }
 		header > * { position: relative; z-index: 1; }
 		.top { display: flex; justify-content: space-between; align-items: center; }
 		.top a { color: #fff; text-decoration: none; font-weight: 800; }
@@ -54,6 +58,7 @@
 </head>
 <body>
 	<header>
+		<div class="picture" aria-hidden="true"><img src="../landing/still-caps.webp" alt="" width="1920" height="1080"><canvas id="scene"></canvas></div>
 		<div class="wrap">
 			<div class="top"><a class="name" href="../">DriftSim</a><a href="../#learn">Learn section</a></div>
 			<h1>Teach genetic drift by letting it happen</h1>
@@ -87,13 +92,15 @@
 			<tr><td>5. Gene Flow</td><td>What happens when two isolated groups start mixing?</td></tr>
 			<tr><td>6. Drift vs Selection</td><td>How is a real advantage different from pure luck?</td></tr>
 		</table>
-		<h3>Four hands-on experiments</h3>
+		<h3>Six hands-on experiments</h3>
 		<p>Students take a reading, trigger the event, and compare before and after.</p>
 		<table>
 			<tr><td>Bottleneck</td><td>If the population recovers, does its diversity recover too?</td></tr>
 			<tr><td>Founder Effect</td><td>How does a new population lose diversity when nobody dies?</td></tr>
 			<tr><td>Natural Disaster</td><td>Can something that ignores color still wipe out a color?</td></tr>
 			<tr><td>One Blob Down</td><td>How small can a drift step be and still change everything?</td></tr>
+			<tr><td>Habitat Split</td><td>What happens to a group that gets cut in two?</td></tr>
+			<tr><td>The New Color</td><td>One blob is born a color nobody has. What happens to it?</td></tr>
 		</table>
 		<h3>A sandbox</h3>
 		<p>Open-ended play with the same rules. Good for students who finish early or want to test their own question.</p>
@@ -107,5 +114,22 @@
 		</table>
 	</main>
 	<footer class="wrap"><a class="play" href="../#play">Open the sim</a></footer>
+	<script src="../landing/scene.js?v=4"></script>
+	<script>
+		// The same living blobs as on the front page, still wearing their graduation caps.
+		// Without WebGL, or for visitors who asked for less motion, the picture stays.
+		(function () {
+			if (!window.DriftScene || matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+			const canvas = document.getElementById('scene');
+			let colors = null;
+			try { colors = JSON.parse(sessionStorage.getItem('blob-colors')); } catch (_) { /* start with the usual ones */ }
+			window.DriftScene.start({ canvas, path: '../landing/', colors }).then(async (scene) => {
+				if (!scene) { return; }
+				await scene.graduate({ worn: true });
+				// no need to draw blobs that are scrolled out of view
+				new IntersectionObserver(([e]) => { e.isIntersecting ? scene.resume() : scene.pause(); }).observe(canvas);
+			}).catch(() => {});
+		}());
+	</script>
 </body>
 </html>

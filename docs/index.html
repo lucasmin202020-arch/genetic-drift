@@ -95,6 +95,7 @@
 			transition: background-size .25s;
 		}
 		.top a:hover, .top button:hover { background-size: 100% 3px; }
+		@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 		:is(.top a, .top button, .play, .teach):focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 10px; }
 
 		.hero {
@@ -196,7 +197,7 @@
 		</div>
 	</main>
 
-	<script src="landing/scene.js?v=3"></script>
+	<script src="landing/scene.js?v=4"></script>
 	<script src="index.js"></script>
 	<script>
 		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7624368,"index.wasm":37685705},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
@@ -311,7 +312,11 @@
 				a.addEventListener('click', (e) => {
 					if (!scene || calm || e.ctrlKey || e.metaKey || e.shiftKey || e.button) { return; }
 					e.preventDefault();
-					const go = () => { location.href = a.href; };
+					const go = () => {
+						// the teacher page picks up with the same colors
+						try { sessionStorage.setItem('blob-colors', JSON.stringify(scene.blobs.map((b) => b.to))); } catch (_) { /* it uses the usual ones */ }
+						location.href = a.href;
+					};
 					scene.graduate().then(() => setTimeout(go, 1900), go);
 				});
 			});

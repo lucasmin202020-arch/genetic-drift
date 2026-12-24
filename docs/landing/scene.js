@@ -195,9 +195,10 @@
 		const uPose = U('uPose'), uTint = U('uTint'), uLook = U('uLook');
 		const uView = U('uView'), uOrigin = U('uOrigin'), uScale = U('uScale'), uLod = U('uLod');
 
-		const blobs = scene.blobs.map((b) => ({
+		const first = options.colors && options.colors.length === n ? options.colors : scene.blobs.map((b) => b.color);
+		const blobs = scene.blobs.map((b, i) => ({
 			data: b,
-			from: b.color, to: b.color, flow: 1,
+			from: first[i], to: first[i], flow: 1,
 			squash: 0, squashV: 0, lean: 0, leanV: 0, wobble: 0,
 			phase: rand(0, 6.28), pace: rand(0.8, 1.15),
 			look: [0, 0], goal: [0, 0], glanceAt: 0,
@@ -290,9 +291,11 @@
 		}
 
 		// --- graduation caps: they drop onto every blob when a teacher comes by ---
+		// The teacher page asks for { worn: true }: there the caps are already on.
 		const CAP = { rim: 0.90, middle: 0.46 };       // where the head sits inside the picture
 		const caps = [];
-		async function graduate() {
+		async function graduate(how) {
+			const worn = !!(how && how.worn);
 			if (caps.length) return;
 			const im = new Image();
 			im.src = root + 'cap.webp';
@@ -310,9 +313,11 @@
 				el.style.cssText = 'position:absolute;left:0;top:0;transform-origin:46% 90%;visibility:hidden';
 				holder.append(el);
 				caps.push({ el, b, i, wide, tall: wide * im.naturalHeight / im.naturalWidth,
-					wait: 0.05 + 0.05 * i + rand(0, 0.08), up: 760, fall: 0, landed: 0, tilt: rand(-9, 9), spin: rand(-70, 70) });
+					wait: worn ? 0 : 0.05 + 0.05 * i + rand(0, 0.08), up: worn ? 0 : 760, fall: 0, landed: 0,
+					tilt: i * 47 % 19 - 9, spin: rand(-70, 70) });   // same tilt on both pages and in still-caps.webp
 			});
 			holder.id = 'caps';
+			if (worn) moveCaps(0);
 		}
 		function ungraduate() {
 			const holder = document.getElementById('caps');
