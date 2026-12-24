@@ -44,6 +44,8 @@ func _ready() -> void:
 	col.add_child(LabUI.spring())
 	var title := Look.title("Build your world", 28)
 	col.add_child(title)
+	var sight := Sight.switch(func(): box.get_tree().reload_current_scene(), 34.0)
+	col.add_child(sight)
 
 	var line := LabUI.row(8)
 	line.add_child(_step("1", "How many blobs?"))

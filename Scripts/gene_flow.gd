@@ -209,7 +209,7 @@ func _build_body() -> void:
 	_gap_line = panel.section("0% different")
 	_graph = LabGraph.make(90, [Color("ffc85c")], [""])
 	_graph.grow_until = GROW_UP
-	_graph.guide_words = "like one mixed group"
+	_graph.guide_words = "one mixed group"
 	_graph.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.body.add_child(_graph)
 	_gate_line = Look.label("", 15, Look.TEXT, 800)

@@ -507,7 +507,7 @@ static func _luck_or_edge() -> Array:
 			["coin", "Left dish: pure drift", "18 blobs, 6 of each color. Nobody gets help."],
 			["blob-r1", "Right dish: red gets help", "Also 6 of each, but red blobs live 55% longer. They wear a crown."],
 		], 100),
-		K.text("This is the [b]only[/b] lesson where a color really is better. That's the point: you get to see what a real advantage looks like."),
+		K.text("Here one color really [b]is[/b] better. That's the point: you get to see what a real advantage looks like."),
 		K.heading("What you'll see"),
 		K.text("The left dish wanders and lands somewhere. In the right dish, red keeps climbing. It may not win every single time, but it climbs run after run."),
 		K.chart_luck_or_edge(),

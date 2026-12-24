@@ -55,7 +55,7 @@ func _start_page() -> Array:
 			["coin", "Left dish: just luck", "18 blobs, 6 of each. Nobody gets help."],
 			["crown", "Right dish: red gets help", "Also 6 of each, but red lives [b]55% longer[/b]. Those blobs wear a crown."],
 		], 104),
-		LearnKit.rich("This is the [b]only[/b] lesson where a color really is better. That's the point: you get to see what a real advantage looks like.", 19),
+		LearnKit.rich("Here one color really [b]is[/b] better. That's the point: you get to see what a real advantage looks like.", 19),
 	]
 
 func _guesses() -> Array:

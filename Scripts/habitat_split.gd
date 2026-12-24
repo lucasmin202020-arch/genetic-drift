@@ -179,7 +179,7 @@ func _build_body() -> void:
 	for i in range(2):
 		bars.append(_strip_block(["Left side", "Right side"][i], [Color("ffc85c"), Color("8fd0ff")][i]))
 	_gap_line = panel.section("")
-	_graph = LabGraph.make(90, [Color("ffc85c")], [""])
+	_graph = LabGraph.make(56, [Color("ffc85c")], [""])
 	_graph.grow_until = GROW_UP
 	_graph.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.body.add_child(_graph)

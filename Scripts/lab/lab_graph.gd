@@ -101,7 +101,10 @@ func _draw() -> void:
 	if guide >= 0.0:
 		var gy: float = _spot(p, 0, guide).y
 		draw_dashed_line(Vector2(p.position.x, gy), Vector2(p.end.x, gy), Color("8fe59a"), 2.0, 7.0)
-		draw_string(f, Vector2(p.position.x + 5, gy + 13), guide_words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("a9efb2"))
+		# what it means stands in the top corner, where the line seldom goes
+		var gw := f.get_string_size(guide_words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_dashed_line(Vector2(p.end.x - gw - 34, p.position.y + 7), Vector2(p.end.x - gw - 8, p.position.y + 7), Color("8fe59a"), 2.0, 6.0)
+		draw_string(f, Vector2(p.end.x - gw - 3, p.position.y + 11), guide_words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("a9efb2"))
 	if samples.is_empty():
 		return
 	var n: int = (samples[0]["pct"] as Array).size()

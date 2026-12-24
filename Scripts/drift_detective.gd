@@ -173,7 +173,7 @@ func _build_body() -> void:
 	panel.section("What did it?")
 	var row := LabUI.row(6)
 	for k in range(3):
-		var b := LabUI.icon_button("target", CAUSES[k], ["Pure drift", "One color lives longer", "New blobs arrive from outside"][k], 14, 78)
+		var b := LabUI.icon_button("target", CAUSES[k], ["Pure drift", "One color lives longer", "New blobs arrive from outside"][k], 14, 68)
 		b.icon = load(LearnKit.ART_DIR + CAUSE_PICS[k] + ".webp")
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER

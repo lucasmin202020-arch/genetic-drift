@@ -85,7 +85,7 @@ func _build_controls() -> void:
 	add_slider("Founders", 2, 6, founders, "blob-r1", func(v): return "%d blobs" % int(v)).changed.connect(
 		func(v: float): founders = int(v))
 
-func _button() -> Array: return ["dropper", "Send them over"]
+func _button() -> Array: return ["dropper", "Send them"]
 
 func _fire() -> void:
 	var pool := alive_in(0)
@@ -164,7 +164,7 @@ func _build_body() -> void:
 	for d in dishes:
 		bars.append(_strip_block(d.title, d.accent))
 	panel.section("The island over time")
-	var g := LabGraph.make(84)
+	var g := LabGraph.make(74)
 	g.grow_until = GROW_UP
 	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.body.add_child(g)

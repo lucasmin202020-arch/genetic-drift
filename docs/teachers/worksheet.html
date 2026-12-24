@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student worksheet: Lucky blobs | DriftSim</title>
+<meta name="description" content="A printable two-page worksheet on genetic drift, for use with the free DriftSim lessons.">
+<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+<style>
+@font-face { font-family: "Bagel Fat One"; src: url("../landing/bagel-fat-one.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; src: url("../landing/nunito.woff2") format("woff2"); font-weight: 200 1000; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #dfe9f6; color: #10233f; font: 600 16px/1.45 "Nunito", system-ui, sans-serif; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; padding: 12px; background: #03204c; }
+.bar a, .bar button { font: 800 16px "Nunito", sans-serif; color: #fff; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.bar button { color: #2b1900; background: #ffc04a; border-radius: 12px; padding: 10px 20px; text-decoration: none; }
+:focus-visible { outline: 3px solid #1b4fc4; outline-offset: 3px; }
+.sheet { background: #fff; width: min(8.5in, 100%); min-height: 11in; margin: 22px auto; padding: .55in .65in; box-shadow: 0 8px 30px #0a2a5a30; }
+h1, h2 { font-family: "Bagel Fat One", "Nunito", sans-serif; font-weight: 400; line-height: 1.1; margin: 0; }
+h1 { font-size: 31px; }
+h2 { font-size: 21px; margin: 20px 0 6px; }
+.who { display: flex; gap: 22px; margin: 12px 0 0; font-weight: 800; }
+.who span { flex: 1; border-bottom: 1.5px solid #10233f; padding-bottom: 2px; }
+.who span:last-child { flex: .45; }
+p { margin: 6px 0; }
+ol { margin: 6px 0; padding-left: 24px; }
+li { margin: 0 0 9px; }
+.line { display: block; border-bottom: 1.2px solid #7c8ca6; height: 33px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1.3px solid #44587a; padding: 6px 8px; text-align: left; height: 33px; vertical-align: middle; }
+.tall td { height: 52px; }
+th { background: #eaf1fb; font-weight: 850; }
+.pick { display: inline-block; margin-right: 24px; white-space: nowrap; }
+.pick::before { content: ""; display: inline-block; width: 13px; height: 13px; border: 1.6px solid #10233f; border-radius: 3px; margin-right: 7px; vertical-align: -2px; }
+.graph { width: 100%; height: 1.75in; display: block; margin: 6px 0; }
+.a { color: #0b6b2c; font-weight: 750; }
+.foot { margin-top: 14px; font-size: 12px; color: #4a5d7c; }
+@media print { body { background: #fff; } .bar { display: none; } .sheet { box-shadow: none; margin: 0; width: auto; min-height: 0; padding: 0; break-after: page; } .sheet:last-of-type { break-after: auto; } @page { size: letter; margin: .55in .6in; } th { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<nav class="bar"><button type="button" onclick="print()">Print this</button><a href="answers.html">Answer key</a><a href="./">Teacher page</a></nav>
+<main>
+<section class="sheet">
+<h1>Lucky blobs: what is genetic drift?</h1>
+<div class="who"><span>Name</span><span>Date</span></div>
+<p>Open <b>driftsim.app/#play</b> and choose <b>Lessons</b>.</p>
+<h2>Part 1. Pure Luck (Lesson 1)</h2>
+<p>The dish starts with 4 red, 4 green and 4 blue blobs. No color gets any help.</p>
+<ol>
+<li><b>Before you start:</b> which color will take over? <span class="pick">Red</span><span class="pick">Green</span><span class="pick">Blue</span><br>Why do you think so?<span class="line"></span></li>
+<li>Run it. Sketch the three lines from the graph and label them.<svg class="graph" viewBox="0 0 700 170" role="img" aria-label="Empty graph. Up: share of the dish, 0 to 100 percent. Across: time."><g stroke="#44587a" stroke-width="1.6" fill="none"><path d="M46 8V146H692"/></g><g stroke="#b7c5da" stroke-width="1"><path d="M46 8H692M46 42.5H692M46 77H692M46 111.5H692"/></g><g font-family="Nunito, sans-serif" font-size="12" font-weight="700" fill="#10233f"><text x="40" y="13" text-anchor="end">100%</text><text x="40" y="81" text-anchor="end">50%</text><text x="40" y="150" text-anchor="end">0%</text><text x="46" y="165">start</text><text x="692" y="165" text-anchor="end">end</text></g></svg></li>
+<li>Who took over in your dish? ____________________ &nbsp; Now count the whole class:
+<table><tr><th></th><th>Red</th><th>Green</th><th>Blue</th></tr><tr><th>Times it won</th><td></td><td></td><td></td></tr></table></li>
+<li>Everybody had the same start and the same rules. Why didn’t everybody get the same winner?<span class="line"></span><span class="line"></span></li>
+<li>Someone says: “Blue won in my dish, so blue is the best color.” What would you answer?<span class="line"></span><span class="line"></span></li>
+</ol>
+</section>
+<section class="sheet">
+<h2 style="margin-top:0">Part 2. Drift vs Selection (Lesson 6)</h2>
+<p>Two dishes. On the left nobody gets help. On the right, red blobs live longer.</p>
+<ol start="6">
+<li>Run it, then press <b>Run 20 quickly</b> on the results page. Copy the scoreboard:
+<table><tr><th>Who took over</th><th>Red</th><th>Green</th><th>Blue</th></tr><tr><th>Just luck</th><td></td><td></td><td></td></tr><tr><th>Red lives longer</th><td></td><td></td><td></td></tr></table></li>
+<li>How can you tell from the numbers which dish has selection in it?<span class="line"></span><span class="line"></span></li>
+<li>Could you tell after only one run? Explain.<span class="line"></span><span class="line"></span></li>
+</ol>
+<h2>Part 3. Drift Detective (Lesson 10)</h2>
+<ol start="9">
+<li>Solve the three cases. For each one, write the cause and your best evidence.
+<table><tr><th style="width:12%">Case</th><th style="width:28%">Cause: luck, advantage or visitors?</th><th>Evidence</th></tr><tr class="tall"><td>1</td><td></td><td></td></tr><tr class="tall"><td>2</td><td></td><td></td></tr><tr class="tall"><td>3</td><td></td><td></td></tr></table></li>
+</ol>
+<h2>Exit question</h2>
+<ol start="10">
+<li>A storm kills 90 of the 100 beetles on an island, at random. Afterwards most beetles are brown. Before the storm most were green. Is this drift or selection? How do you know?<span class="line"></span><span class="line"></span><span class="line"></span></li>
+</ol>
+<p class="foot">DriftSim, driftsim.app. Free to copy for your class.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer key: Lucky blobs | DriftSim</title>
+<meta name="description" content="Answers and teaching tips for the DriftSim worksheet on genetic drift.">
+<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+<style>
+@font-face { font-family: "Bagel Fat One"; src: url("../landing/bagel-fat-one.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; src: url("../landing/nunito.woff2") format("woff2"); font-weight: 200 1000; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #dfe9f6; color: #10233f; font: 600 16px/1.45 "Nunito", system-ui, sans-serif; }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; padding: 12px; background: #03204c; }
+.bar a, .bar button { font: 800 16px "Nunito", sans-serif; color: #fff; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.bar button { color: #2b1900; background: #ffc04a; border-radius: 12px; padding: 10px 20px; text-decoration: none; }
+:focus-visible { outline: 3px solid #1b4fc4; outline-offset: 3px; }
+.sheet { background: #fff; width: min(8.5in, 100%); min-height: 11in; margin: 22px auto; padding: .55in .65in; box-shadow: 0 8px 30px #0a2a5a30; }
+h1, h2 { font-family: "Bagel Fat One", "Nunito", sans-serif; font-weight: 400; line-height: 1.1; margin: 0; }
+h1 { font-size: 31px; }
+h2 { font-size: 21px; margin: 20px 0 6px; }
+.who { display: flex; gap: 22px; margin: 12px 0 0; font-weight: 800; }
+.who span { flex: 1; border-bottom: 1.5px solid #10233f; padding-bottom: 2px; }
+.who span:last-child { flex: .45; }
+p { margin: 6px 0; }
+ol { margin: 6px 0; padding-left: 24px; }
+li { margin: 0 0 9px; }
+.line { display: block; border-bottom: 1.2px solid #7c8ca6; height: 33px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+th, td { border: 1.3px solid #44587a; padding: 6px 8px; text-align: left; height: 33px; vertical-align: middle; }
+.tall td { height: 52px; }
+th { background: #eaf1fb; font-weight: 850; }
+.pick { display: inline-block; margin-right: 24px; white-space: nowrap; }
+.pick::before { content: ""; display: inline-block; width: 13px; height: 13px; border: 1.6px solid #10233f; border-radius: 3px; margin-right: 7px; vertical-align: -2px; }
+.graph { width: 100%; height: 1.75in; display: block; margin: 6px 0; }
+.a { color: #0b6b2c; font-weight: 750; }
+.foot { margin-top: 14px; font-size: 12px; color: #4a5d7c; }
+@media print { body { background: #fff; } .bar { display: none; } .sheet { box-shadow: none; margin: 0; width: auto; min-height: 0; padding: 0; break-after: page; } .sheet:last-of-type { break-after: auto; } @page { size: letter; margin: .55in .6in; } th { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<nav class="bar"><button type="button" onclick="print()">Print this</button><a href="worksheet.html">Worksheet</a><a href="./">Teacher page</a></nav>
+<main>
+<section class="sheet">
+<h1>Answer key: Lucky blobs</h1>
+<p>Plan on one 45-minute period: about 15 minutes for Part 1, 12 for Part 2, 12 for Part 3, and the rest for the exit question. Short on time? Skip Part 3 and use it another day.</p>
+<h2>Part 1. Pure Luck</h2>
+<ol>
+<li><p class="a">Any color is fine. The reason matters more. Listen for “red is stronger” or “blue looks best”, and come back to it after question 5.</p></li>
+<li><p class="a">Lines wander up and down. One ends at 100% and the other two at 0%. No two sketches should look the same.</p></li>
+<li><p class="a">With a whole class the wins spread over all three colors. Each color has a 1 in 3 chance, but an even split is not expected. In a class of 30, one color winning 6 times and another 14 is normal.</p></li>
+<li><p class="a">Chance decides who meets whom, which parent’s color a baby copies, and who dies before having babies. Small lucky differences add up differently in every dish. This is genetic drift.</p></li>
+<li><p class="a">One win can be luck. If blue were better, it would win in most dishes. The class tally shows that it doesn’t.</p></li>
+</ol>
+<h2>Part 2. Drift vs Selection</h2>
+<ol start="6">
+<li><p class="a">Numbers differ. “Just luck” is spread over the colors. “Red lives longer” is red nearly every time.</p></li>
+<li><p class="a">Selection pushes the same way again and again, so one color piles up wins. Drift has no direction, so the wins are spread out.</p></li>
+<li><p class="a">No. Red also wins about 1 in 3 runs by luck alone, so a single red win proves nothing. You need many runs.</p></li>
+</ol>
+</section>
+<section class="sheet">
+<h2 style="margin-top:0">Part 3. Drift Detective</h2>
+<ol start="9">
+<li><p class="a">The cases are random, so every student has a different set. A cause can come up twice. Good evidence looks like this:</p>
+<table><tr><th style="width:24%">Cause</th><th>Evidence</th></tr>
+<tr><td>Luck</td><td class="a">The dishes went different ways and lost different colors. All colors live about equally long, and there were no visitors.</td></tr>
+<tr><td>Advantage</td><td class="a">The same color leads almost everywhere, and it lives about twice as long.</td></tr>
+<tr><td>Visitors</td><td class="a">Most dishes still have all three colors, and blobs keep arriving from outside.</td></tr></table>
+<p class="a">“One dish is nearly all one color” is not good evidence. All three causes can do that.</p></li>
+</ol>
+<h2>Exit question</h2>
+<ol start="10">
+<li><p class="a">Drift, in the form of a bottleneck. The storm killed at random, so brown beetles were not better at surviving. The ten survivors were a small random sample that happened to have more brown ones. It would be selection if being brown had helped them live.</p></li>
+</ol>
+<h2>Mix-ups to listen for</h2>
+<table><tr><th style="width:46%">What students say</th><th>What to ask back</th></tr>
+<tr><td>“The blobs changed color.”</td><td>Did any blob change, or did the mix change?</td></tr>
+<tr><td>“They needed to adapt.”</td><td>Did any color help its owner in Lesson 1?</td></tr>
+<tr><td>“Drift only happens in a disaster.”</td><td>Was there a disaster in Lesson 1?</td></tr>
+<tr><td>“Drift means they moved away.”</td><td>Did anybody leave the dish?</td></tr></table>
+<p>These come from a study of real student answers: Andrews and others, <i>Biology Undergraduates’ Misconceptions about Genetic Drift</i>, CBE Life Sciences Education, 2012.</p>
+<p class="foot">DriftSim, driftsim.app. Free to copy for your class.</p>
+</section>
+</main>
+</body>
+</html>

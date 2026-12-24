@@ -11,8 +11,8 @@ extends RefCounted
 #    - red gets darker and green gets lighter, so bars and lines differ in
 #      brightness and not only in hue.
 #
-#  The names stay true, so no text has to change. The Sandbox keeps its shapes,
-#  because there shape is a trait of its own.
+#  The names stay true, so no text has to change. In the Sandbox shape is a
+#  trait of its own, so there only the shades change.
 # ===========================================================================
 
 const PLAIN := [Color("ff5a58"), Color("58cf63"), Color("5596ff"), Color("ffc93c")]
@@ -20,7 +20,7 @@ const CLEAR := [Color("d8202f"), Color("a6f5cf"), Color("4a86ff"), Color("ffc93c
 const SHAPES := {"g": "star", "b": "flower"}
 const KINDS := [0, 1, 2, 0]                     # per color: round, star, flower, round
 # what the pictures are multiplied by
-const TONES := {"r": Color(0.80, 0.62, 0.68), "g": Color(1.75, 1.10, 1.60)}
+const TONES := {"r": Color(0.80, 0.62, 0.68), "g": Color(1.15, 1.42, 1.28)}
 
 static var _on := -1
 static var shapes_are_traits := false           # true in the Sandbox
@@ -52,7 +52,7 @@ static func picture(file: String) -> String:
 	return "%s-%s%s" % [SHAPES[c], c, "3" if file[6] == "3" else "1"] if SHAPES.has(c) else file
 
 static func tone(file: String) -> Color:
-	if not on() or shapes_are_traits:
+	if not on():
 		return Color.WHITE
 	var bits := file.split("-")
 	if bits.size() == 2 and bits[0] in ["blob", "star", "flower", "puddle", "dish"]:

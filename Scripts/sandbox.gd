@@ -41,8 +41,8 @@ const FLOOD_DEPTH := 14.0            # this far under the edge, a blob drowns
 # here they are version 0 (one eye) and 1 (three eyes).
 const TRAITS := ["Color", "Shape", "Eyes"]
 const VERSIONS := [["Red", "Green", "Blue"], ["Round", "Star", "Flower"], ["One eye", "Three eyes"]]
-const HUES := [
-	[Color("ff5a58"), Color("58cf63"), Color("5596ff")],
+var HUES := [
+	(Sight.CLEAR if Sight.on() else Sight.PLAIN).slice(0, 3),   # follows the color-blind switch
 	[Color("cfe2f7"), Color("ffc93c"), Color("c792ff")],
 	[Color("64d8ff"), Color("ff9d6b")]]
 const PICTURES := [["blob-r1", "blob-g1", "blob-b1"], ["blob-b1", "star-b1", "flower-b1"], ["blob-b1", "blob-b3"]]
@@ -72,6 +72,7 @@ var stir_r := 150.0
 var walls: Array = []                    # [{"a", "b", "body", "posts"}]
 var wall_dragging := false
 var wall_start := Vector2.ZERO
+var _wall_pressed := -1              # the fence under the mouse when it went down
 var painting := false
 var _last_paint := Vector2(-9999, -9999)
 var _boost: Dictionary = {}              # blob -> seconds of extra speed left
