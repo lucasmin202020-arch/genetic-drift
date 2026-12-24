@@ -549,11 +549,13 @@ static func _family_tree() -> Array:
 		K.trio([
 			["blob-r1 blob-g1 blob-b1 blob-y1", "8 founders", "Two of each color, and each has its own family number."],
 			["coin", "One color parent", "A baby copies its color and number from one of its two parents."],
+			["hourglass", "A rewind", "The lab remembers every blob, so it can play the run backwards."],
 		], 84),
 		K.heading("What you'll see"),
-		K.text("Family numbers disappear one after another. Then time stops and it's your turn. You pick a blob and trace its color back, parent by parent, all the way to a founder. Then you trace a second one until the two lines meet."),
+		K.text("Family numbers disappear one after another. Then time stops and it's your turn. You click two blobs with the same number and drag time [b]backwards[/b]. Dead blobs come back, and babies shrink back into the parent they copied. Keep going, and your two blobs turn out to come from the same one."),
 		K.chart_families(),
 		K.note("The average of 400 dishes with 8 founders. Your own run will drop in steps."),
+		K.text("Then you rewind everybody at once. Blobs with family alive today stay bright and the rest turn gray. The dish stays full all the way back, but fewer and fewer blobs are bright."),
 		K.big("Go back in time and the lines keep [b]joining[/b], until one founder is left."),
 		K.text("This is drift seen from the other side. Going forward, families are lost by luck. Going backward, everybody's lines meet. Biologists call that the [b]coalescent[/b], and they use it to work out how big groups were long ago."),
 		K.beside("magnifier", "[b]Watch for[/b] the last two families. Getting from eight down to two is quick, but the last two can hang on for as long as all the others together.", true, 118),
@@ -588,27 +590,29 @@ static func _hidden_genes() -> Array:
 
 static func _detective() -> Array:
 	return [
-		K.opener("Drift Detective", "Something changed these dishes. Can you prove what it was?", "detective", 150),
+		K.opener("Drift Detective", "Something changed these dishes. Can you tell what it was?", "detective", 150),
 		K.heading("What's in the lab"),
 		K.trio([
 			["coin", "Luck", "Pure drift. Nobody gets help."],
-			["crown", "An advantage", "One color lives about twice as long."],
+			["crown", "An advantage", "One color lives more than twice as long."],
 			["boat", "Visitors", "New blobs keep coming in from outside."],
 		], 96),
-		K.text("Three cases, with six dishes each. All six start the same, and one of these causes is at work in all of them. The dishes are under lids. You lift them, collect clues, name the cause and pick your best proof."),
+		K.text("Six dishes start exactly the same. The lids go on, a minute of blob life flies by, and the lids come off. The same cause was at work in all six. Your job is to say which one it was. There are three cases."),
 		K.heading("What you'll see"),
-		K.text("One dish on its own tells you almost nothing, because all three causes can turn a dish mostly blue. The pattern only shows up when you compare several dishes."),
+		K.text("One dish on its own tells you almost nothing, because all three causes can turn a dish mostly blue. Put six side by side, and each cause makes its own picture:"),
 		K.trio([
-			["dish-r dish-b dish-g", "Different winners", "Luck. Every dish went its own way."],
-			["dish-b dish-b dish-b", "Same winner", "An advantage. It pushes the same way every time."],
-			["dish-mix dish-mix dish-mix", "Still mixed", "Visitors. They bring lost colors back."],
+			["dish-r dish-b dish-g", "Every dish is different", "Luck. Each dish went its own way."],
+			["dish-b dish-b dish-b", "Same color everywhere", "An advantage. It pushes the same way every time."],
+			["dish-mix dish-mix dish-mix", "Dishes stay mixed", "Visitors. They bring lost colors back."],
 		], 62),
+		K.heading("Two questions that solve a case"),
+		K.text("[b]1.[/b]  Does the same color lead in almost every dish? Then it's an advantage.\n[b]2.[/b]  If not, do most dishes still have all three colors? Yes means visitors, no means luck."),
 		K.big("One dish is a story. [b]Many dishes are evidence.[/b]"),
 		K.text("If three colors are equally lucky, the same one wins all six dishes only about 1 time in 240. So it could still be luck, but you'd be brave to bet on it."),
-		K.beside("magnifier", "[b]Watch for[/b] the lifespan clue. The numbers are never exactly the same, even when it's all luck. A few tenths of a second mean nothing. Double means something.", true, 118),
+		K.beside("magnifier", "[b]Watch for[/b] sneaky cases. Now and then luck makes six dishes look alike. If you aren't sure, press [b]Try six fresh dishes[/b] and see if the pattern comes back.", true, 118),
 		K.chat([
 			["blob-b2", "Dish A is all blue. Blue must have an advantage. Case closed!"],
-			["detective", "Not so fast. Let's lift the other lids first."],
+			["detective", "Not so fast. Let's look at the other five dishes first."],
 		]),
 	]
 

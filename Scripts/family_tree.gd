@@ -3,40 +3,43 @@ extends DriftLab
 # LESSON 8: FAMILY TREE
 # Eight founders, each with a number. Every baby copies its color from one of
 # its two parents and gets that parent's family number too, so the number shows
-# which founder's color gene a blob carries. The run is written down, then time
-# stops and the player walks back through it.
+# which founder's color gene a blob carries. The run is written down. Then time
+# stops, the player picks two relatives and drags time backwards: the dish
+# itself plays in reverse (lab/time_travel.gd), and babies shrink back into the
+# parent they copied, until the two are one and the same blob.
 #
 # This follows ONE gene. A blob has two parents and many ancestors, but its
 # color came down a single line. That is what biologists call a gene tree, and
 # the joining of its lines is the coalescent.
 
-enum {RUNNING, PICK_ONE, WALK_ONE, PICK_TWO, WALK_TWO, REWIND, REWINDING, DECIDE}
+enum {RUNNING, PICK_ONE, PICK_TWO, BACK_TWO, MET, BACK_ALL, DECIDE}
 
 const FOUNDERS := 8
-const FIRST_STOP := 75.0
-const LAST_STOP := 300.0
+const FIRST_STOP := 45.0
+const LAST_STOP := 1200.0
+const REWIND_SECONDS := 8.0          # when the lab drags time for you
 
 var people: Dictionary = {}
 var phase := RUNNING
 var stop_at := FIRST_STOP
-var steps_walked := 0
-var met := 0                         # the shared ancestor, 0 = none found
-var joined: Array = []               # [seconds, how many lines], from the rewind
+var meet_at := -1.0                  # when the two picked blobs were still one
+var joined: Array = []               # [seconds, how many lines]
+var travel: TimeTravel
 var _next_id := 0
 var _mini: FamilyView
-var _tree: FamilyView
-var _sheet: CanvasLayer
 var _count: Label
 var _hint: Label
 var _go_button: Button
 var _more_button: Button
 var _tags: NameTags
+var _bar: TimeBar
 var _lost: Dictionary = {}
-var _scan_tween: Tween
+var _drag: Tween
 var _seek_time := 0.0
+var _notes := 0
 
 func _plan() -> void:
-	dishes = [LabDish.round_dish(DISH_AT, 372).holds(FOUNDERS, [2, 2, 2, 2])]
+	dishes = [LabDish.round_dish(Vector2(DISH_AT.x, 322), 336).holds(FOUNDERS, [2, 2, 2, 2])]
 	colors_used = 4
 	young_scale = 0.12
 	adult_scale = 0.18
@@ -53,7 +56,7 @@ func _start_page() -> Array:
 		LearnKit.trio([
 			["blob-r1@66 blob-g1@66 blob-y1@66", "8 founders", "Each one starts a family with its own number."],
 			["coin", "One color parent", "A baby has two parents, but copies its color from one of them."],
-			["tree", "Then you go back", "Time stops, and you trace the colors to the start."],
+			["hourglass", "Then you rewind", "Drag time backwards and watch the babies go back into their parents."],
 		], 88),
 		LearnKit.rich("Watch the numbers on the blobs. A baby gets the family number of the parent it copied its [b]color[/b] from.", 19),
 	]
@@ -66,9 +69,9 @@ func _guesses() -> Array:
 				var n := families_left()
 				var real := 0 if n <= 3 else (1 if n <= 6 else 2)
 				return [1 if k == real else 0, "[b]%d[/b] of the 8 families %s still here." % [n, "was" if n == 1 else "were"]]},
-		{"ask": "Trace two blobs back in time. Their lines...",
-			"picks": [["tree", "Join up"], ["", "Never meet"]],
-			"reply": func(k): return [1 if k == 0 else 0, "They [b]join up[/b] if you can go back far enough. Sometimes that's before this run even started."]},
+		{"ask": "Go back in time with two blobs. Do they ever share an ancestor?",
+			"picks": [["tree", "Sooner or later"], ["", "Not always"]],
+			"reply": func(k): return [1 if k == 0 else 0, "[b]Sooner or later[/b] they do. Sometimes it was before this run even started."]},
 		{"ask": "Why did the last families make it?",
 			"picks": [["trophy", "They were better"], ["coin", "They got lucky"]],
 			"reply": func(k): return [1 if k == 1 else 0, "[b]Luck.[/b] All 8 founders followed the same rules."]},
@@ -99,9 +102,19 @@ func _build_body() -> void:
 	_more_button = LabUI.icon_button("clock", "Keep going until one is left", "Carry on from here", 15, 44)
 	_more_button.pressed.connect(keep_going)
 	panel.body.add_child(_more_button)
+	travel = TimeTravel.make(self)
+	travel.picked.connect(_on_picked)
+	travel.went_home.connect(_on_went_home)
 	_tags = NameTags.new()
 	_tags.lab = self
+	_tags.z_index = 46
 	add_child(_tags)
+	_bar = TimeBar.make()
+	_bar.position = Vector2(DISH_AT.x - _bar.size.x * 0.5, 570)
+	_bar.dragged.connect(func(v: float):
+		_stop_drag()
+		_go_to(v))
+	hud_root().add_child(_bar)
 
 func _buttons(go: String, more: bool = false) -> void:
 	_go_button.visible = go != ""
@@ -123,13 +136,14 @@ func families_left() -> int:
 #  THE RUN
 # ---------------------------------------------------------------------------
 func _on_new_run() -> void:
-	_close_tree()
+	_back_to_now()
 	people = {}
+	travel.people = people
 	phase = RUNNING
 	stop_at = FIRST_STOP
-	steps_walked = 0
-	met = 0
+	meet_at = -1.0
 	joined = []
+	_notes = 0
 	_lost = {}
 	_next_id = 0
 	_mini.people = people
@@ -158,7 +172,8 @@ func add_blob(dish: int, color: int, at: Vector2, shape: int = 0, eyes: int = 1)
 func _write_down(b, from: int, other: int, family: int) -> void:
 	var id: int = b.get_meta("id")
 	b.set_meta("family", family)
-	people[id] = {"id": id, "color": b.color_trait, "family": family, "born": sim_time, "died": -1.0, "from": from, "other": other}
+	people[id] = {"id": id, "color": b.color_trait, "family": family, "born": sim_time, "died": -1.0, "from": from, "other": other, "path": PackedVector3Array()}
+	travel.write(id, b)
 	_mini.arrange()
 
 func _on_reproduce(a: Dictionary, b: Dictionary, at: Vector2) -> void:
@@ -192,6 +207,11 @@ func _process(delta: float) -> void:
 			update_tracker()
 			_say_losses()
 		_mini.now = maxf(sim_time, 20.0)
+		while float(_notes + 1) * TimeTravel.STEP <= sim_time:
+			_notes += 1
+			for b in _alive():
+				if b.has_meta("family") and people[b.get_meta("id")]["born"] < float(_notes) * TimeTravel.STEP:
+					travel.write(b.get_meta("id"), b)
 
 func _say_losses() -> void:
 	var left: Dictionary = {}
@@ -217,7 +237,7 @@ func _check_end() -> void:
 		_stop_time()
 
 # ---------------------------------------------------------------------------
-#  WALKING BACK
+#  GOING BACK
 # ---------------------------------------------------------------------------
 func can_touch() -> bool:
 	return super.can_touch() and phase == RUNNING
@@ -225,247 +245,202 @@ func can_touch() -> bool:
 func can_pause() -> bool:
 	return super.can_pause() and phase == RUNNING
 
+# The numbers on tape: on the real blobs, or on the ones from the past.
+func tagged() -> Array:
+	var out: Array = []
+	if travel.on:
+		for id in travel.bodies():
+			if travel.alive_at(id, travel.t):
+				var b = travel.bodies()[id]
+				out.append({"id": id, "family": people[id]["family"], "at": b.global_position, "r": b.view_radius()})
+		return out
+	for b in _alive():
+		if b.has_meta("family"):
+			out.append({"id": b.get_meta("id"), "family": b.get_meta("family"), "at": b.global_position, "r": b.view_radius()})
+	return out
+
 func _stop_time() -> void:
+	stop_rush()
 	hold(true)
 	touch.clear()
 	for b in blobs:
-		if is_instance_valid(b) and b.is_dying:
+		if not is_instance_valid(b):
+			continue
+		if b.is_dying and people[b.get_meta("id")]["died"] < 0.0:
 			people[b.get_meta("id")]["died"] = sim_time
-	_sheet = CanvasLayer.new()
-	_sheet.layer = 4
-	_sheet.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(_sheet)
-	var area := touch_area()
-	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.05, 0.145, 0.0)
-	dim.size = Vector2(get_viewport_rect().size.x, area.size.y)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sheet.add_child(dim)
-	_tree = FamilyView.new()
-	_tree.big = true
-	_tree.people = people
-	_tree.now = sim_time
-	_tree.grown = 0.0
-	_tree.size = area.size
-	_tree.picked.connect(_on_picked)
-	_sheet.add_child(_tree)
-	_tree.arrange()
-	_tags.visible = false
-	headline.visible = false
-	var tw := create_tween().set_ignore_time_scale(true)
-	tw.tween_property(dim, "color:a", 0.86, 0.5)
-	tw.tween_property(_tree, "grown", 1.0, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	if stop_at > FIRST_STOP:
-		phase = REWIND
-		_hint.text = "Lines"
-		_count.text = str(_alive().size())
-		_buttons("Rewind time")
-		say("Here's the whole tree. Rewind, and see how far back the last two lines join.", "tree")
+		b.visible = false
+	_mini.arrange()
+	_mini.now = sim_time
+	_mini.scan = sim_time
+	travel.open(sim_time)
+	_bar.open(sim_time)
+	if stop_at > FIRST_STOP or _relatives().is_empty():
+		_start_everybody()
 		return
 	phase = PICK_ONE
-	_hint.text = "Trace a color"
-	_count.text = ""
+	_hint.text = "Pick two relatives"
+	_count.text = "0 of 2"
 	_buttons("")
-	_tree.hints = [_deepest()]
-	say("Time stopped! The bottom row is the start, the top row is now. [b]Click any blob in the top row.[/b]", "tree")
+	travel.picking = true
+	travel.hints = _relatives()
+	say("Time stopped! Some blobs have the same family number. [b]Click one of the glowing blobs.[/b]", "hourglass")
 
-func _close_tree() -> void:
-	if _scan_tween:
-		_scan_tween.kill()
-	if _sheet:
-		_sheet.queue_free()
-	_sheet = null
-	_tree = null
-	if _tags:
-		_tags.visible = true
-	if headline:
-		headline.visible = true
+# Blobs alive now with somebody else of their family around.
+func _relatives(not_this: int = 0) -> Array:
+	var now := travel.today()
+	return now.filter(func(id):
+		if id == not_this or not_this != 0 and people[id]["family"] != people[not_this]["family"]:
+			return false
+		return now.any(func(o): return o != id and people[o]["family"] == people[id]["family"]))
 
-# The living blob with the longest line, so there is something to walk.
-func _deepest() -> int:
-	var best := 0
-	var most := -1
-	for id in _tree.alive():
-		var n: int = _tree.line_of(id).size()
-		if n > most:
-			most = n
-			best = id
-	return best
-
-func _on_picked(id: int, top: bool) -> void:
-	if not _tree.runner.is_empty() or _tree.grown < 1.0:
+func _on_picked(id: int) -> void:
+	if not travel.hints.has(id):
+		say("Nobody else has number %d." % people[id]["family"] + " Click a glowing one." if phase == PICK_ONE else "Family %d is a different family. Click one with number %d." % [people[id]["family"], people[travel.pair[0]]["family"]], LabUI.BLOB_PICS[people[id]["color"]])
 		return
-	match phase:
-		PICK_ONE, PICK_TWO:
-			if not top and people[id]["died"] >= 0.0:
-				say("That one is long gone. Start with a blob in the [b]top row[/b].", "blob-b1")
-				return
-			if phase == PICK_TWO and _tree.ways[0][0] == id:
-				say("You already traced that one. Pick a different blob.", "blob-b1")
-				return
-			_tree.hints = []
-			phase = WALK_ONE if phase == PICK_ONE else WALK_TWO
-			_run_to(id, id, true)
-		WALK_ONE, WALK_TWO:
-			if id == _tree.target:
-				_step_down()
-			elif id == _tree.aside:
-				say("That was its other parent. This time the coin flip picked the color of the [b]glowing[/b] one.", "coin")
-
-func _way() -> int:
-	return 0 if phase == WALK_ONE else 1
-
-func _run_to(from: int, to: int, top: bool, quick: bool = false) -> void:
-	var w := _way()
-	_tree.target = 0
-	_tree.runner = {"from": from, "to": to, "t": 0.0, "way": w, "top": top}
-	var tree := _tree
-	var tw := create_tween().set_ignore_time_scale(true)
-	tw.tween_method(func(v): if is_instance_valid(tree) and not tree.runner.is_empty(): tree.runner["t"] = v, 0.0, 1.0, 0.22 if quick else 0.55).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(func():
-		if not is_instance_valid(tree) or tree != _tree:
-			return
-		tree.runner = {}
-		tree.ways[w].append(to)
-		FxBits.burst(tree, tree.spot(to), "spark", FamilyView.GOLD if w == 0 else FamilyView.ICE, 40.0)
-		_arrived(to, quick))
-
-func _arrived(id: int, quick: bool) -> void:
-	var p: Dictionary = people[id]
-	if phase == WALK_TWO and _tree.ways[0].has(id):
-		_they_meet(id)
-		return
-	if p["from"] == 0:
-		_at_founder(p)
-		return
-	_tree.target = p["from"]
-	_tree.aside = p["other"] if p["other"] != p["from"] else 0
-	if quick:
-		_step_down(true)
-		return
-	var mum: Dictionary = people[p["from"]]
-	_buttons("Follow it to the start" if steps_walked >= 2 else "")
-	if _tree.ways[_way()].size() == 1:
-		say("This %s blob was born at %s. Who gave it its color? [b]Click the glowing parent.[/b]" % [NAMES[p["color"]].to_lower(), LabUI.clock(p["born"])], LabUI.BLOB_PICS[p["color"]])
-	elif phase == WALK_ONE and steps_walked == 1:
-		say("The dashed line goes to the other parent. It had a baby too, but its color lost the coin flip.", "coin")
-	else:
-		say("Born at %s. Its color came from the one below%s." % [LabUI.clock(p["born"]), ", a founder" if mum["from"] == 0 else ""], LabUI.BLOB_PICS[p["color"]])
-
-func _step_down(quick: bool = false) -> void:
-	steps_walked += 1
-	var here: int = _tree.ways[_way()][-1]
-	_run_to(here, people[here]["from"], false, quick)
-
-func _at_founder(p: Dictionary) -> void:
-	_tree.target = 0
-	_tree.aside = 0
-	_buttons("")
-	if phase == WALK_ONE:
+	travel.pair.append(id)
+	FxBits.burst(travel, travel.spot(id), "spark", TimeTravel.GOLD if phase == PICK_ONE else TimeTravel.ICE, 50.0)
+	travel.show_at(travel.t)
+	_count.text = "%d of 2" % travel.pair.size()
+	if phase == PICK_ONE:
 		phase = PICK_TWO
-		_hint.text = "Now a second one"
-		var cousins: Array = _tree.alive().filter(func(id): return id != _tree.ways[0][0] and people[id]["family"] == p["family"])
-		_tree.hints = [cousins[0]] if not cousins.is_empty() else [_tree.alive().filter(func(id): return id != _tree.ways[0][0]).pick_random()] if _tree.alive().size() > 1 else []
-		if _tree.hints.is_empty():
-			phase = REWIND
-			_buttons("Rewind time")
-			return
-		say("You reached [b]founder %d[/b], %d parents back. Now pick a second blob in the top row and see if the lines meet." % [p["family"], _tree.ways[0].size() - 1], LabUI.BLOB_PICS[p["color"]])
-	else:
-		phase = REWIND
-		_hint.text = "All the lines"
-		_count.text = str(_tree.alive().size())
-		_buttons("Rewind time")
-		say("Founder %d, so these two never meet here. Their shared ancestor lived [b]before[/b] the run started. Now rewind them all." % p["family"], LabUI.BLOB_PICS[p["color"]])
+		travel.hints = _relatives(id)
+		say("Family %d. Now click another blob with number %d." % [people[id]["family"], people[id]["family"]], LabUI.BLOB_PICS[people[id]["color"]])
+		return
+	phase = BACK_TWO
+	travel.picking = false
+	travel.hints = []
+	meet_at = travel.meeting_time(travel.pair[0], travel.pair[1])
+	_mini.ways = travel.pair.map(func(x): return _mini.line_of(x))
+	_hint.text = "Going back"
+	_bar.wake()
+	_buttons("Rewind for me")
+	say("They got their color from the same ancestor. Which one? [b]Drag the hourglass to the left[/b] and watch your two blobs.", "hourglass")
 
-func _they_meet(id: int) -> void:
-	met = id
-	_tree.meet = id
-	_tree.target = 0
-	_tree.aside = 0
-	phase = REWIND
-	_hint.text = "All the lines"
-	_count.text = str(_tree.alive().size())
-	_buttons("Rewind time")
-	var at := _tree.spot(id)
-	FxBits.burst(_tree, at, "glow", Color("ffe9a0"), 70.0)
-	FxBits.burst(_tree, at, "ring", Color.WHITE, 60.0)
-	LabFloat.words(_tree, at - Vector2(0, 46), "They meet!", 30, Color.WHITE)
-	say("They meet! This blob is their [b]shared ancestor[/b]. Both of them carry a copy of its color. Now rewind them all.", LabUI.BLOB_PICS[people[id]["color"]])
+# Every move through time ends up here: dragging, clicking and the button.
+func _go_to(at: float) -> void:
+	if phase == PICK_ONE or phase == PICK_TWO or not travel.on:
+		return
+	travel.show_at(at)
+	_bar.show_time(at)
+	_mini.scan = at
+	var here := travel.people.keys().filter(func(id): return travel.alive_at(id, at)).size()
+	panel.show_stats(here, FOUNDERS, at, people.values().filter(func(p): return p["from"] != 0 and p["born"] <= at).size(),
+		people.values().filter(func(p): return p["died"] >= 0.0 and p["died"] <= at).size())
+	if phase == BACK_TWO:
+		_count.text = LabUI.clock(at)
+		if at <= meet_at:
+			_they_meet()
+	elif phase == BACK_ALL:
+		var n := travel.carriers(at).size()
+		if joined.is_empty() or n < joined[-1][1]:
+			joined.append([at, n])
+			_bounce(_count)
+		_count.text = "%d of %d" % [travel.carriers(at).size(), here]
+		if at <= 0.05:
+			_at_the_start()
+
+func _bounce(l: Label) -> void:
+	l.pivot_offset = l.size * 0.5
+	l.scale = Vector2.ONE * 1.5
+	create_tween().set_ignore_time_scale(true).tween_property(l, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _on_went_home(id: int, _parent: int) -> void:
+	if phase == BACK_TWO:
+		say("Back at %s, the %s blob wasn't born yet. So its light jumps to the [b]parent it copied its color from[/b]." % [LabUI.clock(people[id]["born"]),
+			"gold" if _mini.ways[0].has(id) else "ice blue"], "hourglass")
+
+func _they_meet() -> void:
+	phase = MET
+	_stop_drag()
+	var id := travel.ancestor(travel.pair[0], meet_at)
+	var at := travel.spot(id)
+	FxBits.burst(travel, at, "glow", Color("ffe9a0"), 80.0)
+	FxBits.burst(travel, at, "ring", Color.WHITE, 70.0)
+	LabFloat.words(travel, Vector2(clampf(at.x, 250.0, 600.0), maxf(at.y - 60.0, 90.0)), "They're the same blob!", 32, Color.WHITE)
+	_hint.text = "Shared ancestor"
+	_count.text = LabUI.clock(meet_at)
+	_buttons("Now rewind everybody")
+	say("Both lights sit on [b]one blob[/b]. Your two blobs carry copies of its color, so it's their [b]shared ancestor[/b].", LabUI.BLOB_PICS[people[id]["color"]])
 
 func press_go() -> void:
 	match phase:
-		WALK_ONE, WALK_TWO:
-			if _tree.runner.is_empty() and _tree.target != 0:
-				_buttons("")
-				_step_down(true)
-		REWIND:
-			_rewind()
+		BACK_TWO:
+			_drag_to(maxf(meet_at, 0.0))
+		MET:
+			_start_everybody()
+		BACK_ALL:
+			_drag_to(0.0)
 		DECIDE:
 			finish(_summary())
 
-# Sweeps time backward. Two lines become one wherever two blobs copied the
-# same parent, and the branches nobody alive came from fade away.
-func _rewind() -> void:
-	if _tree.grown < 1.0:
-		return
-	phase = REWINDING
-	_buttons("")
-	_tree.ways = [[], []]
-	_tree.meet = 0
-	_hint.text = "Separate lines"
-	joined = [[sim_time, _tree.lines_at(sim_time)]]
-	_count.text = str(joined[0][1])
-	say("Going back in time... every time two lines join, two blobs copied the same parent.", "hourglass")
-	_scan_tween = create_tween().set_ignore_time_scale(true)
-	_scan_tween.tween_method(_scan_to, sim_time, 0.0, 6.5)
-	_scan_tween.tween_callback(_rewound)
+func _start_everybody() -> void:
+	phase = BACK_ALL
+	_stop_drag()
+	travel.picking = false
+	travel.hints = []
+	travel.everybody = true
+	_mini.ways = []
+	joined = []
+	_go_to(sim_time)
+	_bar.wake()
+	_hint.text = "Ancestors"
+	_buttons("Rewind for me")
+	say("Now all %d are lit. Drag time back again. A [b]gray[/b] blob has no family left today. A number shows how many of today's blobs come from that one." % travel.today().size(), "hourglass")
 
-func _scan_to(t: float) -> void:
-	_tree.scan = t
-	var n := _tree.lines_at(t)
-	if n < joined[-1][1]:
-		joined.append([t, n])
-		_count.text = str(n)
-		_count.pivot_offset = _count.size * 0.5
-		_count.scale = Vector2.ONE * 1.5
-		create_tween().set_ignore_time_scale(true).tween_property(_count, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		FxBits.burst(_tree, _count_spot(t), "spark", FamilyView.ICE, 40.0)
+func _stop_drag() -> void:
+	if _drag:
+		_drag.kill()
+	_drag = null
 
-# Where the newest join happened, for the sparkle.
-func _count_spot(t: float) -> Vector2:
-	var best := _tree.size * 0.5
-	var near := INF
-	for id in _tree.keep:
-		var d := absf(people[id]["born"] - t)
-		if d < near:
-			near = d
-			best = _tree.spot(id if people[id]["from"] == 0 else people[id]["from"])
-	return best
+func _drag_to(at: float) -> void:
+	_stop_drag()
+	_drag = create_tween().set_ignore_time_scale(true)
+	_drag.tween_method(_go_to, travel.t, at, maxf(1.0, REWIND_SECONDS * (travel.t - at) / FIRST_STOP * (FIRST_STOP / maxf(sim_time, FIRST_STOP))))
 
-func _rewound() -> void:
-	_tree.scan = 0.0
+func _at_the_start() -> void:
 	phase = DECIDE
+	_stop_drag()
 	var n := families_left()
-	_hint.text = "Families left"
-	_count.text = "%d of %d" % [n, FOUNDERS]
+	var lit := travel.carriers(0.0)
+	for id in lit:
+		FxBits.burst(travel, travel.spot(id), "glow", Color("ffe9a0"), 70.0)
 	if n == 1:
 		_buttons("See the results")
-		say("One founder is the ancestor of everybody's color. Seven others were alive back then too. Their lines just ended.", "trophy")
+		say("All 8 founders are here, but only [b]one[/b] is an ancestor of today's colors. The other seven lines ended along the way.", "trophy")
 	else:
 		_buttons("See the results", true)
-		say("%d lines are left at the start, so %d founders still have family. Let it run longer and it always comes down to [b]one[/b]." % [n, n], "tree")
+		say("All 8 founders are here, but only [b]%d[/b] still have family today. Let it run longer and it always comes down to [b]one[/b]." % n, "tree")
+
+func _back_to_now() -> void:
+	_stop_drag()
+	travel.close()
+	_bar.close()
+	_mini.scan = -1.0
+	_mini.ways = []
 
 func keep_going() -> void:
 	if phase != DECIDE:
 		return
-	_close_tree()
+	_back_to_now()
+	for b in blobs:
+		if is_instance_valid(b):
+			b.visible = true
 	phase = RUNNING
+	_hint.text = "Families left"
 	stop_at = LAST_STOP
 	_buttons("")
 	hold(false)
 	update_tracker()
-	say("Off they go again. Time stops when only one family is left.")
+	rushing = true
+	_rush_for = 0.0
+	panel.show_rush(true)
+	say("[b]Fast-forward![/b] Same blobs, same rules, just quicker. Time stops when only one family is left.", "rocket")
+
+func _rush(delta: float) -> void:
+	_rush_for += delta / maxf(Engine.time_scale, 0.01)
+	Engine.time_scale = lerpf(3.0, clampf(Engine.get_frames_per_second() * 0.3, 3.0, 12.0), clampf(_rush_for / 3.0, 0.0, 1.0))
+	Engine.physics_ticks_per_second = int(Engine.time_scale * 20.0)
+	Engine.max_physics_steps_per_frame = 16
 
 # ---------------------------------------------------------------------------
 #  THE END
@@ -476,35 +451,27 @@ func _summary() -> Dictionary:
 	if joined.size() >= 2 and joined[-1][1] == 1:
 		half = "\n\nThe last two lines took the longest to join. That's normal: with only two left, it takes a lot of luck for them to copy the same parent."
 	if n == 1:
-		var f: int = people[_tree.alive()[0]]["family"]
+		var f: int = people[travel.today()[0]]["family"]
 		return {"title": "Everybody comes from founder %d!" % f, "picture": "tree",
 			"words": "Go back far enough and all the lines join in one blob.\n\nIt wasn't the only blob alive, and it wasn't the best one. The other seven families ran out of luck." + half}
 	return {"title": "%d of 8 families made it!" % n, "picture": "tree",
 		"words": "The other %d ended, one unlucky blob at a time. No founder was better than another.\n\nThe families still here would join up too, further back than this run goes. In a small group that doesn't take long." % (FOUNDERS - n)}
 
 func _results() -> Array:
-	var box := LabUI.column(6)
-	box.add_child(LabUI.heading("The eight founders", 18))
-	var line := LabUI.row(2)
-	var left: Dictionary = {}
-	for id in people:
-		if people[id]["died"] < 0.0:
-			left[people[id]["family"]] = left.get(people[id]["family"], 0) + 1
-	for f in range(1, FOUNDERS + 1):
-		var c := LabUI.column(-2)
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var here: bool = left.has(f)
-		var s := LearnSprite.make(LabUI.BLOB_PICS[people[f]["color"]] if here else LabUI.BLOB_PICS[people[f]["color"]].replace("blob", "puddle").trim_suffix("1"), 56)
-		s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		s.modulate.a = 1.0 if here else 0.55
-		c.add_child(s)
-		var w := Look.label(str(left.get(f, 0)), 19, Look.AMBER if here else Look.DIM, 900)
-		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		c.add_child(w)
-		line.add_child(c)
-	box.add_child(line)
-	box.add_child(LabUI.wrapped("How many blobs alive at the end carry each founder's color gene.", 14, Look.DIM))
-	return [box]
+	if _alive().is_empty():
+		return []
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", LabUI.inset(14))
+	var tree := FamilyView.new()
+	tree.big = true
+	tree.people = people
+	tree.now = maxf(sim_time, 1.0)
+	tree.scan = 0.0
+	tree.custom_minimum_size = Vector2(0, 290)
+	tree.arrange()
+	frame.add_child(tree)
+	return [LabUI.heading("The whole run in one drawing", 18), frame,
+		LabUI.wrapped("Time runs upward. Bright lines lead to the blobs alive at the end. Gray ones ended along the way.", 14, Look.DIM)]
 
 func _facts() -> Array:
 	var deep := 0
@@ -515,6 +482,7 @@ func _facts() -> Array:
 		["heart", str(deep), "parents in the longest line"], ["blob", "%d of 8" % families_left(), "families left"]]
 
 func finish(outcome: Dictionary) -> void:
+	_bar.close()
 	super.finish(outcome)
 	_buttons("")
 	_mini.now = maxf(sim_time, 20.0)
@@ -535,10 +503,10 @@ func _how() -> Array:
 		LearnKit.trio([
 			["blob-r1@60 blob-g1@60 blob-y1@60", "8 founders", "Two of each color. Every founder has its own number."],
 			["coin", "One color parent", "A baby copies its color and its number from one random parent."],
-			["tree", "The tree", "Every blob that ever lived is written down."],
+			["hourglass", "Rewind", "The lab remembers every blob, so it can play the run backwards."],
 		], 92),
 		LearnKit.heading("What to do"),
-		LearnKit.rich("[b]1.[/b]  Watch the family numbers. Some will disappear.\n[b]2.[/b]  When time stops, pick a blob and trace its color back, parent by parent. Then pick a second one and find where they [b]meet[/b].\n[b]3.[/b]  Rewind everybody at once. If more than one family is left, keep going until there's only one.", 19),
+		LearnKit.rich("[b]1.[/b]  Watch the family numbers. Some will disappear.\n[b]2.[/b]  When time stops, click two blobs with the same number. Then drag time backwards until both lights sit on the [b]same blob[/b].\n[b]3.[/b]  Do it again with everybody at once, all the way to the start. If more than one family is left, keep going until there's only one.", 19),
 	]
 
 func _why() -> Array:
@@ -558,3 +526,64 @@ func _why() -> Array:
 			["UC San Diego: who was Mitochondrial Eve?", "https://pages.ucsd.edu/~dkjordan/resources/clarifications/MitochondrialEve.html"],
 		]),
 	]
+
+# ---------------------------------------------------------------------------
+#  THE TIME BAR
+# ---------------------------------------------------------------------------
+# A long slider under the dish. Right is now, left is the start of the run.
+class TimeBar extends PanelContainer:
+	signal dragged(at: float)
+	var _slider: LabSlider
+	var _clock: Label
+	var _nudge := 0.0
+	static func make() -> TimeBar:
+		var b := TimeBar.new()
+		var s := Look.glass(20, Color(0.028, 0.115, 0.275, 0.94))
+		s.set_content_margin_all(8)
+		s.content_margin_left = 18
+		s.content_margin_right = 18
+		b.add_theme_stylebox_override("panel", s)
+		b.size = Vector2(620, 66)
+		b.custom_minimum_size = b.size
+		b.visible = false
+		var line := LabUI.row(12)
+		b.add_child(line)
+		line.add_child(LabUI.heading("Start", 18))
+		b._slider = LabSlider.make(0.0, 1.0, 1.0, 0.0, "hourglass")
+		b._slider.custom_minimum_size.y = 50
+		b._slider.tooltip_text = "Drag time backwards"
+		b._slider.changed.connect(func(v: float):
+			b._nudge = 0.0
+			b.dragged.emit(v))
+		line.add_child(b._slider)
+		line.add_child(LabUI.heading("Now", 18))
+		b._clock = Look.label("0:00", 20, Look.AMBER, 900)
+		b._clock.custom_minimum_size.x = 52
+		b._clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(b._clock)
+		return b
+	func open(now: float) -> void:
+		_slider.high = now
+		show_time(now)
+	# Appears, and an arrow shows which way to drag until somebody does.
+	func wake() -> void:
+		visible = true
+		_nudge = 1.0
+	func show_time(at: float) -> void:
+		_slider.set_value(at)
+		_clock.text = LabUI.clock(at)
+		if at < _slider.high - 1.0:
+			_nudge = 0.0
+	func close() -> void:
+		visible = false
+	func _process(_delta: float) -> void:
+		if visible:
+			queue_redraw()
+	func _draw() -> void:
+		if _nudge <= 0.0:
+			return
+		var k := fposmod(float(Time.get_ticks_msec()) / 1100.0, 1.0)
+		var at := Vector2(_slider.position.x + _slider.size.x - 20.0 - 90.0 * k, -16.0)
+		var c := Color(Look.AMBER, sin(k * PI))
+		draw_polyline(PackedVector2Array([at + Vector2(12, -9), at, at + Vector2(12, 9)]), c, 5.0, true)
+		draw_line(at, at + Vector2(40, 0), c, 5.0, true)

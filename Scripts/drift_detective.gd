@@ -1,55 +1,61 @@
 extends DriftLab
 
 # LESSON 10: DRIFT DETECTIVE
-# Three mystery cases. Each one is six copies of the same dish, and something is
-# changing the colors in them: pure luck, a hidden advantage, or visitors
-# from outside. The player lifts the lids, collects clues, names
-# the cause and picks the clue that proves it.
+# Three mystery cases. Six dishes start exactly the same. Lids go on, time
+# flies, and something changes the colors: pure luck, a hidden advantage, or
+# visitors from outside. Then the lids come off and the player says which of
+# three pictures the six dishes look like:
+#
+#    every dish different      luck
+#    same color everywhere     an advantage
+#    still mixed               visitors
+#
+# In the first case two yes-or-no questions lead to the answer. After that the
+# same questions are only there for whoever asks. Afterwards every case can be
+# watched again with the lids off.
 #
 # The causes are real, not acted out. "Luck" is the normal rules. "Advantage"
 # gives one random color a longer life (selection, as in Lesson 6). "Visitors"
 # brings in random blobs from outside (gene flow). Life is faster here than in
-# the other lessons, so that a case fits in under a minute.
+# the other lessons, so that a case is quick.
 
 enum {LUCK, EDGE, MIXING}
+enum {SHOW, DARK, CLOSED, LOOK, SOLVED, WATCH}
 
 const COPIES := 6
 const EACH := 3                          # blobs of each color per dish
-const CASE_TIME := 55.0
+const CASE_TIME := 60.0                  # how much life goes by under the lids
+const SHOW_TIME := 3.5                   # a look at the start before the lids go on
+const WATCH_TIME := 45.0
 const GROWN_AT := 4.0
-const EDGE_LIFE := 2.1                   # how much longer the favored color lives
-const VISIT_EVERY := 0.24                # seconds between two visitors
-const LIDS_NEEDED := 4                   # one dish proves nothing
+const EDGE_LIFE := 2.4                   # how much longer the favored color lives
+const VISIT_EVERY := 0.2                 # seconds between two visitors
+const MANY := 5                          # "almost every dish"
 
 const CAUSES := ["Luck", "Advantage", "Visitors"]
 const CAUSE_PICS := ["coin", "crown", "boat"]
-const CLUES := [
-	"The dishes went different ways and lost different colors",
-	"The same color leads almost everywhere",
-	"Most dishes still have all three colors",
-	"One dish is nearly all one color",
+const PATTERNS := ["Every dish is different", "Same color everywhere", "Dishes stay mixed"]
+# What each cause does to six dishes: red, green and blue in each one.
+const PATTERN_DISHES := [
+	[[6, 0, 3], [0, 9, 0], [1, 0, 8], [9, 0, 0], [0, 4, 5], [0, 8, 1]],
+	[[0, 0, 9], [0, 1, 8], [0, 0, 9], [1, 0, 8], [0, 0, 9], [0, 0, 9]],
+	[[3, 3, 3], [4, 2, 3], [2, 4, 3], [3, 2, 4], [2, 3, 4], [4, 3, 2]],
 ]
 
 var cases: Array = []                    # one dictionary per case
 var at_case := 0
-var leads: Array = [0, 0, 0]             # dishes led, over every set of copies in this case
-var lost := 0                            # dishes that lost a color, counted the same way
-var copies_done := 0
-var lives: Array = [[], [], []]          # how long each color lived, in this case
-var frozen := false
+var step := SHOW
+var sets := 0                            # how many times six dishes were looked at
 
 var _lids: DetectiveLids
-var _strips: Array = []
+var _pies: Array = []
+var _tapes: Array = []
 var _files: Array = []
-var _case_name: Label
-var _lead_texts: Array = []
-var _more: Button
-var _lost_text: Label
-var _life_box: Control
-var _visit_box: Control
-var _accuse: Array = []
+var _suspects: Array = []
+var _box: VBoxContainer
 var _card: CanvasLayer
 var _visit_wait := 0.0
+var _lived := 0.0                        # time the blobs really lived, see _physics_process
 var _seek_wait := 0.0
 var _flying: Dictionary = {}
 
@@ -57,27 +63,48 @@ func _plan() -> void:
 	dishes = []
 	for row in range(2):
 		for col in range(3):
-			dishes.append(LabDish.round_dish(Vector2(146 + col * 272, 176 + row * 226), 124).holds(EACH * 3, [EACH, EACH, EACH]))
+			dishes.append(LabDish.round_dish(Vector2(146 + col * 272, 172 + row * 218), 120).holds(EACH * 3, [EACH, EACH, EACH]))
 	young_scale = 0.06
 	adult_scale = 0.088
 	lifespan = 14.0
 	wide_title = true
 
 func _title() -> String: return "Drift Detective"
-func _question() -> String: return "Something changed these dishes. Can you prove what it was?"
-func _takeaway() -> String: return "One dish proves nothing. [b]Repeat it[/b], then look for a pattern."
+func _question() -> String: return "Something changed these dishes. Can you tell what it was?"
+func _takeaway() -> String: return "One dish proves nothing. Look at [b]many[/b], and find the pattern."
 func _start_picture() -> String: return "detective"
 
 func _start_page() -> Array:
 	return [
-		LearnKit.rich("Three cases. In each one, six dishes started the same, and one of these changed them:", 18),
-		LearnKit.trio([
-			["coin", "Luck", "Pure drift. Nobody gets any help."],
-			["crown", "An advantage", "One color secretly lives longer."],
-			["boat", "Visitors", "New blobs keep arriving from outside."],
-		], 100),
-		LearnKit.rich("Lift the lids, collect clues, then name the cause [b]and[/b] the clue that gives it away.", 18),
+		LearnKit.rich("Six dishes start the same. The lids go on. When they come off, the colors have changed! One of these did it:", 18),
+		_three_pictures(),
+		LearnKit.rich("Just find the picture that looks like your six dishes. There are three cases to solve.", 18),
 	]
+
+func _three_pictures() -> Control:
+	var row := LabUI.row(12)
+	for k in range(3):
+		var plate := PanelContainer.new()
+		var s := LabUI.inset(16)
+		s.set_content_margin_all(9)
+		plate.add_theme_stylebox_override("panel", s)
+		plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var col := LabUI.column(3)
+		plate.add_child(col)
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		for n in PATTERN_DISHES[k]:
+			grid.add_child(MiniDish.make(n, 40))
+		col.add_child(grid)
+		var head := LabUI.heading(["Luck", "An advantage", "Visitors"][k], 19)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(head)
+		var words := LabUI.wrapped(["Every dish ends up different.", "One color lives longer, so it wins everywhere.", "New blobs keep coming in, so dishes stay mixed."][k], 15)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(words)
+		row.add_child(plate)
+	return row
 
 func _guesses() -> Array:
 	return [
@@ -87,18 +114,10 @@ func _guesses() -> Array:
 		{"ask": "Six dishes all end blue. Now what?",
 			"picks": [["coin", "Still luck"], ["crown", "An advantage"]],
 			"reply": func(k): return [1 if k == 1 else 0, "Probably an [b]advantage[/b]. Luck alone gives six matching winners only about 1 time in 240."]},
-		{"ask": "How many of the 3 cases will you solve?",
-			"picks": [["", "0 or 1"], ["", "2"], ["", "All 3"]],
-			"reply": func(k):
-				var n := solved()
-				return [1 if k == maxi(0, n - 1) else 0, "You solved [b]%d[/b]." % n]},
 	]
 
 func solved() -> int:
 	return cases.filter(func(c): return c["said"] == c["cause"]).size()
-
-func proven() -> int:
-	return cases.filter(func(c): return c["clue"] == c["cause"]).size()
 
 # ---------------------------------------------------------------------------
 #  THE SCREEN
@@ -107,27 +126,31 @@ func _build_labels(root: Control) -> void:
 	_lids = DetectiveLids.new()
 	_lids.lab = self
 	add_child(_lids)
-	_lids.lifted.connect(_on_lifted)
+	_lids.clicked.connect(lift_lids)
+	_lids.landed.connect(_on_landed)
 	var night := CanvasLayer.new()
 	night.layer = 3
 	night.add_child(_night())
 	add_child(night)
 	for i in range(COPIES):
 		var d: LabDish = dishes[i]
-		var strip := LabBar.make(TINTS.slice(0, 3), 13)
-		strip.position = d.center + Vector2(-58, d.half.y + 4)
-		strip.size = Vector2(116, 13)
-		root.add_child(strip)
-		_strips.append(strip)
-		root.add_child(LabTape.make("Dish %s" % "ABCDEF"[i], d.center + Vector2(-86, -d.half.y + 6), 13, randf_range(-0.08, -0.02)))
-	var row := LabUI.row(12)
-	row.position = Vector2(20, 548)
-	row.size = Vector2(796, 84)
+		var pie := MiniDish.make([3, 3, 3], 50)
+		pie.position = d.center + Vector2(74, 46)
+		pie.z_index = 20                 # under the lids and the blob cards
+		add_child(pie)
+		_pies.append(pie)
+		var tape := LabTape.make("", d.center + Vector2(-76, -d.half.y + 4), 14, randf_range(-0.08, -0.02))
+		root.add_child(tape)
+		_tapes.append(tape)
+	var row := LabUI.row(10)
+	row.position = Vector2(14, 510)
+	row.size = Vector2(810, 126)
 	root.add_child(row)
-	for i in range(3):
-		var f := CaseFile.make(i)
-		row.add_child(f)
-		_files.append(f)
+	for k in range(3):
+		var card := SuspectCard.make(k)
+		card.pressed.connect(accuse.bind(k))
+		row.add_child(card)
+		_suspects.append(card)
 
 # Dark corners, as if one lamp hangs over the desk.
 func _night() -> Control:
@@ -149,91 +172,21 @@ func _night() -> Control:
 	return r
 
 func _build_body() -> void:
-	_case_name = panel.section("Case 1 of 3")
-	var line := LabUI.row(4)
-	line.add_child(Look.label("Leads", 14, Look.DIM, 750))
-	for c in range(3):
-		line.add_child(LabUI.spring())
-		line.add_child(LabUI.blob_picture(c, 28))
-		var n := Look.label("0", 18, Look.WHITE, 900)
-		line.add_child(n)
-		_lead_texts.append(n)
-	line.tooltip_text = "How many open dishes each color leads"
-	panel.body.add_child(line)
-	_lost_text = Look.label("", 15, Look.WHITE, 800)
-	panel.body.add_child(_lost_text)
-	_more = LabUI.icon_button("again", "Six more copies", "Same mystery, fresh dishes. More copies make a clearer pattern.", 15, 40)
-	_more.pressed.connect(more_copies)
-	panel.body.add_child(_more)
-	_life_box = LabUI.column(2)
-	panel.body.add_child(_life_box)
-	_visit_box = LabUI.column(2)
-	panel.body.add_child(_visit_box)
-	panel.body.add_child(LabUI.spring())
-	panel.section("What did it?")
-	var row := LabUI.row(6)
-	for k in range(3):
-		var b := LabUI.icon_button("target", CAUSES[k], ["Pure drift", "One color lives longer", "New blobs arrive from outside"][k], 14, 62)
-		b.icon = load(LearnKit.ART_DIR + CAUSE_PICS[k] + ".webp")
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_constant_override("icon_max_width", 34)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(accuse.bind(k))
-		row.add_child(b)
-		_accuse.append(b)
-	panel.body.add_child(row)
+	var col := LabUI.column(4)
+	for i in range(3):
+		var f := CaseFile.make(i)
+		col.add_child(f)
+		_files.append(f)
+	panel.body.add_child(col)
+	_box = LabUI.column(7)
+	_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.body.add_child(_box)
 
-# Two clues you have to ask for. They stay open for the rest of the case.
-func _fresh_clues() -> void:
-	for box in [_life_box, _visit_box]:
-		for c in box.get_children():
-			c.queue_free()
-	var a := LabUI.icon_button("heart", "Measure their lifespans", "How long did each color live, on average?", 15, 40)
-	a.pressed.connect(show_lives)
-	_life_box.add_child(a)
-	var b := LabUI.icon_button("blob", "Count the visitors", "Did any blob come from outside?", 15, 40)
-	b.pressed.connect(show_visitors)
-	_visit_box.add_child(b)
-
-func show_lives() -> void:
-	case()["lives"] = true
-	for c in _life_box.get_children():
+func _clear_box() -> void:
+	for c in _box.get_children():
+		_box.remove_child(c)
 		c.queue_free()
-	_life_box.add_child(Look.label("Average lifespan so far", 14, Look.DIM, 750))
-	var line := LabUI.row(4)
-	for c in range(3):
-		line.add_child(LabUI.blob_picture(c, 24))
-		line.add_child(Look.label("", 15, Look.WHITE, 850))
-		line.add_child(LabUI.spring())
-	_life_box.add_child(line)
-	_fill_lives()
-
-func _fill_lives() -> void:
-	if not case().get("lives", false) or _life_box.get_child_count() < 2:
-		return
-	for c in range(3):
-		var v := mean_life(c)
-		_life_box.get_child(-1).get_child(c * 3 + 1).text = "%.1f s" % v if v > 0.0 else "?"
-
-func mean_life(c: int) -> float:
-	return lives[c].reduce(func(a, b): return a + b, 0.0) / lives[c].size() if not lives[c].is_empty() else 0.0
-
-func show_visitors() -> void:
-	case()["counted"] = true
-	for c in _visit_box.get_children():
-		c.queue_free()
-	var line := LabUI.row(8)
-	line.add_child(LearnSprite.make("boat", 34))
-	var t := Look.label("", 16, Look.WHITE, 850)
-	line.add_child(t)
-	_visit_box.add_child(line)
-	_fill_visitors()
-
-func _fill_visitors() -> void:
-	if case().get("counted", false) and _visit_box.get_child_count() > 0:
-		var n: int = case()["visits"]
-		_visit_box.get_child(-1).get_child(1).text = "No visitors at all" if n == 0 else "%d visits so far" % n
 
 # ---------------------------------------------------------------------------
 #  A CASE
@@ -249,52 +202,45 @@ static func draw_causes() -> Array:
 	return out
 
 func begin() -> void:
-	cases = draw_causes().map(func(k): return {"cause": k, "star": randi() % 3, "said": -1, "clue": -1, "visits": 0})
+	cases = draw_causes().map(func(k): return {"cause": k, "star": randi() % 3, "said": -1, "visits": 0, "counts": []})
 	for f in _files:
 		f.reset()
-	_set_case(0)
+	sets = 0
+	_open_case(0)
 	super.begin()
 
-func _set_case(i: int) -> void:
+func _open_case(i: int) -> void:
 	at_case = i
-	leads = [0, 0, 0]
-	lost = 0
-	copies_done = 0
-	lives = [[], [], []]
-	_case_name.text = "Case %d of 3" % (i + 1)
+	step = SHOW
 	_files[i].open()
-	_fresh_clues()
-	_lids.cover_all(1)
+	_lids.off_at_once()
+	_clear_box()
 
 func next_case() -> void:
 	_close_card()
 	if at_case >= 2:
 		finish(_verdict())
 		return
-	_set_case(at_case + 1)
+	_open_case(at_case + 1)
 	start_simulation()
 
-func more_copies() -> void:
-	if _card or ended:
+# The same mystery with six new dishes. More copies make a clearer pattern.
+func fresh_dishes() -> void:
+	if step != LOOK or _card:
 		return
-	_count_leads()
-	copies_done += COPIES
-	_lids.lift_all()
+	_open_case(at_case)
 	start_simulation()
-	say("Six fresh dishes, same mystery. The lead counts keep adding up.", "detective")
-
-# Adds this set of dishes to the running count.
-func _count_leads() -> void:
-	for i in range(COPIES):
-		if not alive_in(i).is_empty():
-			leads[leader_of(i)] += 1
-		if colors_left(i) < 3:
-			lost += 1
 
 func _on_new_run() -> void:
-	frozen = false
 	_flying.clear()
 	_visit_wait = 0.0
+	_lived = 0.0
+	for s in _suspects:
+		s.wake(false)
+
+func start_simulation() -> void:
+	super.start_simulation()
+	_label_dishes()
 
 func _fill_dish(i: int) -> void:
 	super._fill_dish(i)
@@ -310,6 +256,8 @@ func _lifespan_of(dish: int, color: int) -> float:
 func add_blob(dish: int, color: int, at: Vector2, shape: int = 0, eyes: int = 1) -> CharacterBody2D:
 	var b := super.add_blob(dish, color, at, shape, eyes)
 	b.maturation_time = GROWN_AT
+	if step == WATCH and case()["cause"] == EDGE and color == case()["star"] and b.view:
+		b.view.crown = true
 	return b
 
 func _on_gone(b) -> void:
@@ -317,13 +265,15 @@ func _on_gone(b) -> void:
 	if b.has_meta("left"):
 		blobs.erase(b)
 		return
-	if simulation_running and b.is_dying:
-		lives[b.color_trait].append(b.lifespan)
 	super._on_gone(b)
 
 func _opening_line() -> String:
-	return ["Case one! Dish A is open. Can one dish tell you what's going on?", "New case, new mystery. The cause may be a new one, or the same one again.",
-		"Last case. Look for the pattern, not at one dish."][at_case]
+	if step == WATCH:
+		return ["No lids this time. Nobody gets any help, so watch each dish wander off its own way.",
+			"No lids this time. The crowns show who has the [b]advantage[/b]. They live more than twice as long.",
+			"No lids this time. Watch the [b]visitors[/b] hop in and bring back colors."][case()["cause"]]
+	return ["Case one! All six dishes start the same: 3 red, 3 green and 3 blue.", "Case two. Six new dishes, and the same start as before.",
+		"Last case! It could be a new cause, or one you've already had."][at_case]
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -336,10 +286,17 @@ func _process(delta: float) -> void:
 			var few := alive_in(i)
 			if few.size() <= 5:                  # so a dish doesn't die out before it can tell its story
 				seek_partners(few.filter(func(b): return not _flying.has(b)))
-	if case()["cause"] == MIXING and sim_time > 1.0:
+
+# Under the lids, time goes by in the blobs' own steps. On a slow computer that
+# takes a little longer, but the same amount of life goes by.
+func _physics_process(delta: float) -> void:
+	if not simulation_running or ended or held or step not in [DARK, WATCH]:
+		return
+	_lived += delta
+	if case()["cause"] == MIXING:
 		_visit_wait -= delta
 		if _visit_wait <= 0.0:
-			_visit_wait = VISIT_EVERY
+			_visit_wait += VISIT_EVERY if step == DARK else VISIT_EVERY * 2.0
 			_visit()
 
 # Gene flow: a blob from a big, evenly mixed crowd outside takes the place of a
@@ -355,7 +312,7 @@ func _visit() -> void:
 		spot = old.global_position
 		old.set_meta("left", true)
 		old.dish = -1
-		if _lids.is_open(i):
+		if _lids.is_off(i):
 			_hop(old, _outside(spot), func(): old.queue_free())
 		else:
 			old.queue_free()
@@ -365,7 +322,7 @@ func _visit() -> void:
 	b.scale = Vector2.ONE * adult_scale
 	b.get_node("CollisionShape2D").scale = Vector2.ONE
 	case()["visits"] += 1
-	if _lids.is_open(i):
+	if _lids.is_off(i):
 		b.global_position = _outside(spot)
 		_hop(b, spot, func():
 			FxBits.burst(self, spot, "ring", Color("bfe6ff"), 30.0, true)
@@ -387,76 +344,214 @@ func _hop(b, spot: Vector2, then: Callable) -> void:
 			b.view.pop(1.0)
 		then.call())
 
-func _on_lifted(_i: int) -> void:
-	var n := _lids.open_count()
-	if n == 3:
-		say("Three open. Do they agree with each other, or not?", "detective")
-	elif n == LIDS_NEEDED:
-		say("Good, that's enough to compare. Look at who leads in each dish.", "detective")
-	update_tracker()
-
-func _narrate() -> void:
-	if not middle_said and sim_time > 14.0:
-		middle_said = true
-		if _lids.open_count() < LIDS_NEEDED:
-			say("One dish could mean anything. Click the other lids to lift them!", "detective")
+func _narrate() -> void: pass
 
 func _check_end() -> void:
-	if sim_time >= CASE_TIME and not frozen:
-		frozen = true
-		simulation_running = false
-		freeze(true)
-		_lids.lift_all()
-		update_tracker()
-		say("Time! Everything is frozen, so take a good look. Not sure? Run [b]six more copies[/b].", "detective")
+	match step:
+		SHOW:
+			if sim_time >= SHOW_TIME:
+				step = DARK
+				_hold(true)
+				_lids.put_on()
+				_clear_box()
+				var glass := LearnSprite.make("hourglass", 130)
+				glass.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				_box.add_child(glass)
+				say("Lids on! Time will fly by in there, and something will change the colors.", "hourglass")
+		DARK:
+			if _lived >= CASE_TIME:
+				stop_rush()
+				_clear_box()
+				_hold_dishes()
+				step = CLOSED
+				_lids.ready_to_lift = true
+				say("Done! [b]Click a lid[/b] and see what happened.", "detective")
+		WATCH:
+			if sim_time >= WATCH_TIME:
+				_hold_dishes()
+				say("That's how it happened. On to the next one!" if at_case < 2 else "That's how it happened. Let's see how you did!", "detective")
+
+func _hold(on_hold: bool) -> void:
+	held = on_hold
+	freeze(on_hold)
+
+# All six lids are down, so nobody can see the blobs hurry.
+func _on_landed() -> void:
+	_hold(false)
+	rushing = true
+	_rush_for = 0.0
+	panel.show_rush(true)
+
+func _rush(delta: float) -> void:
+	_rush_for += delta / maxf(Engine.time_scale, 0.01)
+	var most := clampf(Engine.get_frames_per_second() * 0.3, 3.0, 9.0)
+	Engine.time_scale = lerpf(3.0, most, clampf(_rush_for / 2.5, 0.0, 1.0))
+	Engine.physics_ticks_per_second = int(Engine.time_scale * 20.0)
+	Engine.max_physics_steps_per_frame = 16
+
+func lift_lids(first: int) -> void:
+	if step != CLOSED:
+		return
+	step = LOOK
+	sets += 1
+	_lids.take_off(first)
+	_label_dishes()
+	case()["counts"] = range(COPIES).map(func(i): return counts_in(i))
+	await get_tree().create_timer(1.3, true, false, true).timeout
+	if step != LOOK or ended:
+		return
+	_suspects[EDGE].show_winner(leads().find(leads().max()))
+	for s in _suspects:
+		s.wake(true)
+	if at_case == 0:
+		_ask(0)
+	else:
+		say("Which picture do your six dishes look like? [b]Click it.[/b]", "detective")
+		_offer_help()
 
 func can_touch() -> bool:
-	return (super.can_touch() or frozen and _overlay == null) and _card == null and not _lids.covers(get_global_mouse_position())
+	return (super.can_touch() or step == LOOK and _overlay == null) and _card == null and not _lids.covers(get_global_mouse_position())
 
 func can_pause() -> bool:
-	return super.can_pause() and _card == null
+	return super.can_pause() and _card == null and not _lids.busy()
+
+# What the tape on each dish says, and the small pie beside it.
+func _label_dishes() -> void:
+	for i in range(COPIES):
+		var n := counts_in(i)
+		var here := range(3).filter(func(c): return n[c] > 0)
+		_tapes[i].text = ["Empty", "All " + NAMES[here[0]].to_lower() if here.size() > 0 else "", "2 colors", "3 colors"][here.size()]
+		_pies[i].show_counts(n)
 
 func update_tracker() -> void:
 	if cases.is_empty():
 		return
-	var now := leads.duplicate()
-	var gone := lost
+	if step == SHOW or step == WATCH:
+		_label_dishes()
 	for i in range(COPIES):
-		var on: bool = _lids.is_open(i)
-		_strips[i].modulate.a = 1.0 if on else 0.0
+		var open: bool = _lids.is_off(i)
+		_pies[i].visible = open
+		_tapes[i].visible = open
+
+# ---------------------------------------------------------------------------
+#  TWO QUESTIONS THAT LEAD TO THE ANSWER
+# ---------------------------------------------------------------------------
+# How many dishes each color leads. A tie counts for nobody.
+func leads() -> Array:
+	var out: Array = [0, 0, 0]
+	for i in range(COPIES):
 		var n := counts_in(i)
-		if on:
-			_strips[i].show_counts(n)
-			if n.count(n.max()) == 1:
-				now[leader_of(i)] += 1
-		if on and n.has(0):
-			gone += 1
-	for c in range(3):
-		_lead_texts[c].text = str(now[c])
-	_lost_text.text = "Dishes that lost a color: %d of %d" % [gone, copies_done + _lids.open_count()]
-	_fill_lives()
-	_fill_visitors()
+		if n.max() > 0 and n.count(n.max()) == 1:
+			out[leader_of(i)] += 1
+	return out
+
+func full_dishes() -> int:
+	return range(COPIES).filter(func(i): return colors_left(i) == 3).size()
+
+# What the dishes look like, which now and then isn't what really happened.
+func looks_like() -> int:
+	if leads().max() >= MANY:
+		return EDGE
+	return MIXING if full_dishes() >= COPIES - 2 else LUCK
+
+func _tally() -> String:
+	var l := leads()
+	return "Red leads %d, green %d and blue %d" % l
+
+func _offer_help() -> void:
+	_clear_box()
+	var a := LabUI.icon_button("target", "Help me decide", "Two yes-or-no questions", 16, 46)
+	a.icon = LearnKit.art("question")
+	a.pressed.connect(_ask.bind(0))
+	_box.add_child(a)
+	_box.add_child(_fresh_button())
+
+func _fresh_button() -> Button:
+	var b := LabUI.icon_button("again", "Try six fresh dishes", "Same mystery, new dishes", 15, 40)
+	b.pressed.connect(fresh_dishes)
+	return b
+
+func _ask(q: int) -> void:
+	_clear_box()
+	_box.add_child(LabUI.wrapped("Question %d" % (q + 1), 14, Look.AMBER, 850))
+	_box.add_child(LabUI.wrapped(["Does the same color lead in almost every dish?", "Do most dishes still have all 3 colors?"][q], 19, Look.WHITE, 850))
+	var row := LabUI.row(8)
+	for yes in [true, false]:
+		var b := Look.button("Yes" if yes else "No", Vector2(0, 48), 20, true)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		LabUI.boing(b)
+		b.pressed.connect(answer.bind(q, yes))
+		row.add_child(b)
+	_box.add_child(row)
+	say(["The small circle next to each dish shows its mix. Which color has the biggest slice?", "Now read the labels. How many dishes say \"3 colors\"?"][q], "detective")
+
+func answer(q: int, yes: bool) -> void:
+	if step != LOOK or _card:
+		return
+	if q == 0:
+		var same: bool = leads().max() >= MANY
+		if yes != same:
+			say("Count again. %s." % _tally(), "magnifier")
+		elif same:
+			_point_at(EDGE, "Yes! %s leads %d of 6 dishes." % [NAMES[leads().find(leads().max())], leads().max()])
+		else:
+			_ask(1)
+			say("Right, no color wins everywhere, so it's probably not an advantage. Now read the labels.", "bulb")
+	else:
+		var mixed := looks_like() == MIXING
+		if yes != mixed:
+			say("Count again. %d of 6 dishes still have all three." % full_dishes(), "magnifier")
+		else:
+			_point_at(MIXING if mixed else LUCK, "Yes, %d of 6 are still mixed." % full_dishes() if mixed else "Right, most dishes lost a color.")
+
+func _point_at(k: int, why: String) -> void:
+	_clear_box()
+	_box.add_child(LabUI.wrapped(why, 18, Look.WHITE, 850))
+	_box.add_child(_fresh_button())
+	for i in range(3):
+		_suspects[i].wake(true, i == k)
+	say("So which picture fits? [b]Click it[/b] to make your choice.", "detective")
 
 # ---------------------------------------------------------------------------
 #  NAMING THE CAUSE
 # ---------------------------------------------------------------------------
 func accuse(k: int) -> void:
-	if _card or ended or cases.is_empty():
+	if step != LOOK or _card or ended:
 		return
-	if _lids.open_count() < LIDS_NEEDED:
-		say("Not yet! Lift at least %d lids. One or two dishes can't prove anything." % LIDS_NEEDED, "detective")
-		return
-	if sim_time < 20.0 and not frozen and copies_done == 0:
-		say("Give them a little longer. They all started the same, so let them change first.", "detective")
-		return
-	case()["said"] = k
-	_hold_dishes()
-	_open_card(_ask_clue(k))
+	var c := case()
+	step = SOLVED
+	c["said"] = k
+	_clear_box()
+	for s in _suspects:
+		s.wake(false)
+	_files[at_case].solve(k == c["cause"], CAUSES[c["cause"]], CAUSE_PICS[c["cause"]])
+	if c["cause"] == EDGE:
+		for b in _alive():
+			if b.view and b.color_trait == c["star"]:
+				b.view.crown = true
+				b.view.crown_drop = 1.0
+	touch.clear()
+	_open_card(_answer_card(c))
+
+# The same cause once more, with nothing hidden.
+func watch_it() -> void:
+	_close_card()
+	step = WATCH
+	start_simulation()
+	_clear_box()
+	var go := Look.button(_next_words(), Vector2(0, 52), 19, true)
+	LabUI.boing(go)
+	go.pressed.connect(next_case)
+	_box.add_child(go)
+
+func _next_words() -> String:
+	return "Next case" if at_case < 2 else "See my results"
 
 func _hold_dishes() -> void:
 	simulation_running = false
 	freeze(true)
 	touch.clear()
+	update_tracker()
 
 func _open_card(inside: Control) -> void:
 	_close_card()
@@ -488,100 +583,45 @@ func _close_card() -> void:
 		_card.queue_free()
 	_card = null
 
-func _ask_clue(k: int) -> Control:
-	var col := LabUI.column(10)
-	var top := LabUI.row(14)
-	top.add_child(LearnSprite.make(CAUSE_PICS[k], 84))
-	var words := LabUI.column(0)
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_child(LabUI.wrapped("You say: %s" % ["luck", "an advantage", "visitors"][k], 18, Look.AMBER, 800))
-	words.add_child(Look.title("What's your best proof?", 34))
-	top.add_child(words)
-	col.add_child(top)
-	var order := range(4)
-	order.shuffle()
-	for i in order:
-		var b := Look.button(CLUES[i], Vector2(0, 50), 18)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		LabUI.boing(b)
-		b.pressed.connect(prove.bind(i))
-		col.add_child(b)
-	var back := LabUI.icon_button("back", "Look at the dishes again", "", 15, 42)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(_look_again)
-	col.add_child(back)
-	return col
-
-func _look_again() -> void:
-	case()["said"] = -1
-	_close_card()
-	if not frozen:
-		simulation_running = true
-		freeze(false)
-
-func prove(clue: int) -> void:
-	var c := case()
-	c["clue"] = clue
-	_count_leads()
-	copies_done += COPIES
-	c["leads"] = leads.duplicate()
-	_lids.lift_all()
-	update_tracker_done()
-	_files[at_case].solve(c["said"] == c["cause"], CAUSES[c["cause"]], CAUSE_PICS[c["cause"]])
-	if c["cause"] == EDGE:
-		for b in _alive():
-			if b.view and b.color_trait == c["star"]:
-				b.view.crown = true
-				b.view.crown_drop = 1.0
-	_open_card(_answer_card(c))
-
-func update_tracker_done() -> void:
-	for x in range(3):
-		_lead_texts[x].text = str(leads[x])
-	_lost_text.text = "Dishes that lost a color: %d of %d" % [lost, copies_done]
-
 func _answer_card(c: Dictionary) -> Control:
 	var right: bool = c["said"] == c["cause"]
-	var proof: bool = c["clue"] == c["cause"]
-	var col := LabUI.column(10)
+	var col := LabUI.column(12)
 	var top := LabUI.row(16)
 	top.add_child(LearnSprite.make(CAUSE_PICS[c["cause"]], 104))
 	var head := LabUI.column(-2)
 	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(LabUI.wrapped("Case solved!" if right else "Fooled you! It was:", 18, Look.AMBER, 800))
-	head.add_child(Look.title([ "It was luck", "%s had an advantage" % NAMES[c["star"]], "It was visitors"][c["cause"]], 36))
+	head.add_child(LabUI.wrapped("Case solved!" if right else "You said %s, but..." % ["luck", "an advantage", "visitors"][c["said"]], 18, Look.AMBER, 800))
+	head.add_child(Look.title(["It was luck", "%s had an advantage" % NAMES[c["star"]], "It was visitors"][c["cause"]], 36))
 	top.add_child(head)
 	top.add_child(Stamp.make("SOLVED" if right else "MISSED", right))
 	col.add_child(top)
 	col.add_child(LearnKit.rich(_explain(c), 19))
-	var note := PanelContainer.new()
-	var s := LabUI.inset(14)
-	s.set_content_margin_all(12)
-	note.add_theme_stylebox_override("panel", s)
-	var line := LabUI.row(12)
-	line.add_child(LabUI.picture("check" if proof else "x", 30))
-	line.add_child(LearnKit.rich(("Your proof holds up: " if proof else "The clue that proves it: ") + "[b]%s[/b].%s" % [CLUES[c["cause"]].to_lower(),
-		" One dish on its own can end like that for any of the three reasons." if c["clue"] == 3 else ""], 17))
-	note.add_child(line)
-	col.add_child(note)
-	var go := Look.button("Next case" if at_case < 2 else "See my results", Vector2(220, 54), 20, true)
-	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var foot := LabUI.row(12)
+	var film := LabUI.icon_button("play", "Watch it happen", "The same cause again, with the lids off", 18, 54)
+	film.pressed.connect(watch_it)
+	foot.add_child(film)
+	foot.add_child(LabUI.spring())
+	var go := Look.button(_next_words(), Vector2(220, 54), 20, true)
 	LabUI.boing(go)
 	go.pressed.connect(next_case)
-	col.add_child(go)
+	foot.add_child(go)
+	col.add_child(foot)
 	return col
 
 func _explain(c: Dictionary) -> String:
-	var n: int = leads[0] + leads[1] + leads[2]
-	var missing := lost
-	var n_dishes := copies_done
-	var tally := "Red led %d, green %d and blue %d" % leads
-	match int(c["cause"]):
-		LUCK:
-			return "%s, and [b]%d of %d[/b] dishes lost a color for good. Nobody was helped, so every dish wandered off its own way. An advantage would push them all the [b]same[/b] way." % [tally, missing, n_dishes]
-		EDGE:
-			return "%s led [b]%d of %d[/b] dishes. It lived about twice as long, so it had time for more babies. That's [b]natural selection[/b], and it pushes every dish the same way." % [NAMES[c["star"]], leads[c["star"]], n]
-	return "[b]%d visitors[/b] came in from a big mixed crowd outside. That's [b]gene flow[/b]. It brings back any color a dish loses, so [b]%d of %d[/b] dishes still have all three. Luck alone would have wiped more of them out." % [c["visits"], n_dishes - missing, n_dishes]
+	var words: String = [
+		"Nobody got any help. Each dish went its own way, one lucky baby and one unlucky death at a time. That's [b]genetic drift[/b].",
+		"%s blobs secretly lived more than twice as long, so they had time for more babies. That pushes every dish the [b]same[/b] way. It's called [b]natural selection[/b]." % NAMES[c["star"]],
+		"New blobs of every color kept coming in from outside. Whenever a dish lost a color, a visitor brought it back. That's [b]gene flow[/b].",
+	][c["cause"]]
+	var seen := "%s, and %d of 6 dishes still have all three colors." % [_tally(), full_dishes()]
+	if looks_like() != c["cause"]:
+		return words + "\n\n" + seen + " That looks more like %s, so this was a sneaky one! Chance does that now and then. It's why scientists repeat their experiments." % ["luck", "an advantage", "visitors"][looks_like()]
+	return words + "\n\n[b]The clue:[/b] " + [
+		"the dishes don't match each other. %s, and most dishes lost a color." % _tally(),
+		"%s leads %d of 6 dishes." % [NAMES[c["star"]], leads()[c["star"]]],
+		"%d of 6 dishes still have all three colors." % full_dishes(),
+	][c["cause"]]
 
 # ---------------------------------------------------------------------------
 #  THE END
@@ -589,32 +629,37 @@ func _explain(c: Dictionary) -> String:
 func _verdict() -> Dictionary:
 	var n := solved()
 	return {"title": ["The culprits got away!", "One case solved!", "Two cases solved!", "Case closed, detective!"][n], "picture": "detective",
-		"words": "You named the cause in [b]%d of 3[/b] cases and picked the right proof in [b]%d of 3[/b].\n\nReal scientists work the same way. They can't watch the past happen, so they compare many groups and ask which cause fits the pattern." % [n, proven()]}
+		"words": "You solved [b]%d of 3[/b] cases.\n\nReal scientists work like this too. They can't go back and watch the past, so they compare many groups and ask which cause fits the pattern." % n}
 
 func _results() -> Array:
 	var rows: Array = []
-	for i in range(cases.size()):
-		var c: Dictionary = cases[i]
-		rows.append([LearnSprite.make(CAUSE_PICS[c["cause"]], 44), CAUSES[c["cause"]], LabUI.picture("check" if c["said"] == c["cause"] else "x", 24), LabUI.picture("check" if c["clue"] == c["cause"] else "x", 24)])
-	var box := LabUI.column(4)
-	box.add_child(LabUI.heading("Your three cases", 19))
-	box.add_child(LabUI.table(["", "it was", "cause", "proof"], rows, 18))
-	return [box]
+	for c in cases:
+		var trio := LabUI.row(0)
+		trio.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		for n in c["counts"]:
+			trio.add_child(MiniDish.make(n, 34))
+		rows.append([trio, CAUSES[c["cause"]], LabUI.picture("check" if c["said"] == c["cause"] else "x", 28)])
+	return [LabUI.heading("Your three cases", 19), LabUI.table(["the six dishes", "it was", "you"], rows, 18)]
 
 func _facts() -> Array:
-	return [["target", "%d of 3" % solved(), "causes named"], ["check", "%d of 3" % proven(), "proofs picked"], ["egg", str(births), "babies born in the last case"]]
+	return [["target", "%d of 3" % solved(), "cases solved"], ["blob", str(sets * COPIES), "dishes compared"]]
 
 # ---------------------------------------------------------------------------
 #  SMALL PIECES
 # ---------------------------------------------------------------------------
-# A silver lid on every dish. Click one to lift it.
+# A silver lid for every dish.
 class DetectiveLids extends Node2D:
-	signal lifted(i: int)
+	signal clicked(i: int)
+	signal landed                            # all of them are on
 	const RIM := 0.4094                      # half the rim's width, as a part of the picture
 	const MIDDLE := Vector2(0.5, 0.576)      # the middle of the rim in the picture
+	const GAP := 0.13                        # seconds between two lids
 	var lab: DriftLab
+	var ready_to_lift := false
 	var up: Array = []                       # 0 = on the dish, 1 = gone
-	var going: Array = []
+	var _on := false
+	var _wait: Array = []
+	var _moving := false
 	var _art: Texture2D = load(LabUI.ART + "cloche.png")
 	var _hot := -1
 	var _clock := 0.0
@@ -623,48 +668,63 @@ class DetectiveLids extends Node2D:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	func _ready() -> void:
-		cover_all(1)
-	func cover_all(open: int) -> void:
-		up = []
-		going = []
-		for i in range(lab.dishes.size()):
-			up.append(1.0 if i < open else 0.0)
-			going.append(i < open)
-	func is_open(i: int) -> bool:
-		return going[i]
-	func open_count() -> int:
-		return going.count(true)
+		off_at_once()
+	func off_at_once() -> void:
+		up = lab.dishes.map(func(_d): return 1.0)
+		_wait = lab.dishes.map(func(_d): return 0.0)
+		_on = false
+		_moving = false
+		ready_to_lift = false
+	func put_on() -> void:
+		_on = true
+		_moving = true
+		_wait = range(up.size()).map(func(i): return GAP * float(i))
+	func take_off(first: int) -> void:
+		_on = false
+		_moving = true
+		ready_to_lift = false
+		_wait = range(up.size()).map(func(i): return GAP * lab.dishes[i].center.distance_to(lab.dishes[first].center) / 200.0)
+	func is_off(i: int) -> bool:
+		return not _on and up[i] > 0.4
+	func busy() -> bool:
+		return _on or _moving
 	func covers(p: Vector2) -> bool:
 		return lid_at(p) >= 0
 	func lid_at(p: Vector2) -> int:
-		for i in range(going.size()):
-			if not going[i] and lab.dishes[i].has_point(p, -8.0):
+		for i in range(up.size()):
+			if up[i] < 0.5 and lab.dishes[i].has_point(p, -8.0):
 				return i
 		return -1
-	func lift(i: int) -> void:
-		if going[i]:
-			return
-		going[i] = true
-		FxBits.burst(lab, lab.dishes[i].center, "spark", Color("fff0c0"), 80.0)
-		lifted.emit(i)
-	func lift_all() -> void:
-		for i in range(going.size()):
-			going[i] = true
 	func _free_to_click() -> bool:
-		return lab._overlay == null and lab._card == null and lab.hud.visible and get_viewport().gui_get_hovered_control() == null
+		return ready_to_lift and lab._overlay == null and lab._card == null and get_viewport().gui_get_hovered_control() == null
 	func _process(delta: float) -> void:
-		var d := delta / maxf(Engine.time_scale, 0.01)
+		var d := minf(delta / maxf(Engine.time_scale, 0.01), 0.1)
+		if lab.get_tree().paused:
+			return
 		_clock += d
 		_hot = lid_at(get_global_mouse_position()) if _free_to_click() else -1
-		for i in range(up.size()):
-			if going[i]:
-				up[i] = minf(1.0, up[i] + d * 1.7)
+		if _moving:
+			var goal := 0.0 if _on else 1.0
+			for i in range(up.size()):
+				_wait[i] -= d
+				if _wait[i] <= 0.0 and up[i] != goal:
+					up[i] = move_toward(up[i], goal, d * (2.4 if _on else 1.7))
+					if _on and up[i] == 0.0:
+						FxBits.burst(lab, lab.dishes[i].center + Vector2(0, 40), "dust", Color("cfe4ff"), 90.0)
+						lab.lab.shake(0.03)
+					elif not _on and up[i] > 0.0 and up[i] <= d * 1.7 + 0.001:
+						FxBits.burst(lab, lab.dishes[i].center, "spark", Color("fff0c0"), 80.0)
+			lab.update_tracker()
+			if up.all(func(u): return u == goal):
+				_moving = false
+				if _on:
+					landed.emit()
 		queue_redraw()
 	func _input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _free_to_click():
 			var i := lid_at(get_global_mouse_position())
 			if i >= 0:
-				lift(i)
+				clicked.emit(i)
 				get_viewport().set_input_as_handled()
 	func _draw() -> void:
 		if not lab.hud.visible:
@@ -674,13 +734,19 @@ class DetectiveLids extends Node2D:
 				continue
 			var dish: LabDish = lab.dishes[i]
 			var t: float = up[i]
-			var rise := 190.0 * t * t * (3.0 - 2.0 * t) + (5.0 + 2.0 * sin(_clock * 5.0) if i == _hot and not going[i] else 0.0)
+			var rise := 190.0 * t * t * (3.0 - 2.0 * t)
+			var lean := -0.32 * t
+			if ready_to_lift:                # it wants to be opened
+				rise += 4.0 + 3.0 * sin(_clock * 4.0 + float(i)) + (6.0 if i == _hot else 0.0)
+			elif _on and not _moving:        # something is going on in there
+				lean += 0.022 * sin(_clock * 31.0 + float(i) * 2.0)
+				rise += absf(sin(_clock * 17.0 + float(i) * 1.7)) * 2.5
 			var side: float = (dish.half.x + 7.0) / RIM
 			var fade := 1.0 - smoothstep(0.55, 1.0, t)
 			draw_set_transform(dish.center + Vector2(0, 8), 0.0, Vector2(1.0, 0.72))
 			draw_circle(Vector2.ZERO, dish.half.x + 10.0, Color(0, 0.01, 0.05, 0.35 * (1.0 - t)))
-			draw_set_transform(dish.center - Vector2(0, rise), -0.32 * t, Vector2.ONE)
-			var glow := 1.14 if i == _hot else 1.0
+			draw_set_transform(dish.center - Vector2(0, rise), lean, Vector2.ONE)
+			var glow := 1.16 if i == _hot else 1.0
 			draw_texture_rect(_art, Rect2(-MIDDLE * side, Vector2(side, side)), false, Color(glow, glow, glow, fade))
 			var f := Look.title_font()
 			var w := f.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, 62).x
@@ -688,7 +754,115 @@ class DetectiveLids extends Node2D:
 			draw_string(f, Vector2(-w * 0.5, 34), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 62, Color(Look.AMBER, fade))
 		draw_set_transform(Vector2.ZERO)
 
-# One of the three folders under the dishes.
+# One of the three pictures under the dishes. Click it to name the cause.
+class SuspectCard extends Button:
+	var _kind := 0
+	var _dishes: Array = []
+	var _ready_now := false
+	var _point := false
+	var _clock := 0.0
+	static func make(k: int) -> SuspectCard:
+		var b := SuspectCard.new()
+		b._kind = k
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		for slot in ["normal", "hover", "pressed", "disabled"]:
+			var s := Look.glass(16, Color(0.03, 0.12, 0.29, 0.94) if slot != "hover" else Color(0.07, 0.21, 0.45, 0.97))
+			if slot == "hover":
+				s.border_color = Look.AMBER
+			b.add_theme_stylebox_override(slot, s)
+		var col := LabUI.column(-1)
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(col)
+		var pics := LabUI.row(2)
+		pics.alignment = BoxContainer.ALIGNMENT_CENTER
+		for n in PATTERN_DISHES[k]:
+			var dish := MiniDish.make(n, 38)
+			pics.add_child(dish)
+			b._dishes.append(dish)
+		col.add_child(pics)
+		var line := LabUI.row(6)
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		var pic := TextureRect.new()
+		pic.texture = LearnKit.art(CAUSE_PICS[k])
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(28, 28)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(pic)
+		line.add_child(LabUI.heading(CAUSES[k], 21))
+		col.add_child(line)
+		var words := Look.label(PATTERNS[k], 15, Look.TEXT, 750)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(words)
+		LabUI.boing(b)
+		b.wake(false)
+		return b
+	# The favored color isn't always blue, so the card shows the one that's ahead.
+	func show_winner(c: int) -> void:
+		for i in range(_dishes.size()):
+			var n: Array = [0, 0, 0]
+			n[c] = PATTERN_DISHES[EDGE][i][2]
+			n[(c + 1) % 3] = 9 - int(n[c])
+			_dishes[i].show_counts(n)
+	func wake(on: bool, point: bool = false) -> void:
+		_ready_now = on
+		_point = point
+		disabled = not on
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+		modulate = Color.WHITE if on else Color(0.84, 0.88, 0.96, 0.92)
+		queue_redraw()
+	func _process(delta: float) -> void:
+		if _ready_now:
+			_clock += delta / maxf(Engine.time_scale, 0.01)
+			queue_redraw()
+	func _draw() -> void:
+		if not _ready_now:
+			return
+		var s := StyleBoxFlat.new()
+		s.draw_center = false
+		s.set_corner_radius_all(18)
+		s.set_border_width_all(4 if _point else 2)
+		s.border_color = Color(Look.AMBER, (0.65 + 0.35 * sin(_clock * 5.0)) if _point else 0.55)
+		draw_style_box(s, Rect2(Vector2(-2, -2), size + Vector2(4, 4)))
+
+# A dish as a small pie.
+class MiniDish extends Control:
+	var _counts: Array = []
+	func show_counts(counts: Array) -> void:
+		if counts != _counts:
+			_counts = counts
+			queue_redraw()
+	static func make(counts: Array, side: float) -> MiniDish:
+		var m := MiniDish.new()
+		m._counts = counts
+		m.custom_minimum_size = Vector2(side, side)
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return m
+	func _draw() -> void:
+		var r := size.x * 0.5 - 3.0
+		var mid := size * 0.5
+		var total := 0.0
+		for n in _counts:
+			total += float(n)
+		draw_circle(mid, r + 1.5, Color(0.8, 0.92, 1.0, 0.8), true, -1, true)
+		draw_circle(mid, r, Color(0.02, 0.10, 0.27), true, -1, true)
+		var from := -PI * 0.5
+		for c in range(_counts.size()):
+			if _counts[c] == 0 or total == 0.0:
+				continue
+			var to := from + TAU * float(_counts[c]) / total
+			if float(_counts[c]) == total:
+				draw_circle(mid, r - 1.0, LabUI.TINTS[c], true, -1, true)
+				return
+			var pts := PackedVector2Array([mid])
+			for k in range(25):
+				pts.append(mid + Vector2.from_angle(lerpf(from, to, float(k) / 24.0)) * (r - 1.0))
+			draw_colored_polygon(pts, LabUI.TINTS[c])
+			from = to
+
+# One line per case in the panel.
 class CaseFile extends PanelContainer:
 	var _number := 0
 	var _pic: LearnSprite
@@ -700,21 +874,21 @@ class CaseFile extends PanelContainer:
 		f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var row := LabUI.row(8)
 		f.add_child(row)
-		f._pic = LearnSprite.make("question", 58)
+		f._pic = LearnSprite.make("question", 34)
 		row.add_child(f._pic)
-		var col := LabUI.column(-3)
-		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		f._head = LabUI.heading("Case %d" % (i + 1), 20)
-		f._text = Look.label("", 14, Look.DIM, 750)
-		col.add_child(f._head)
-		col.add_child(f._text)
-		row.add_child(col)
+		f._head = LabUI.heading("Case %d" % (i + 1), 18)
+		f._text = Look.label("", 15, Look.DIM, 800)
+		row.add_child(f._head)
+		row.add_child(LabUI.spring())
+		row.add_child(f._text)
 		f.reset()
 		return f
 	func _look(edge: Color, dim: float) -> void:
 		var s := Look.glass(16, Color(0.03, 0.12, 0.29, 0.92))
 		s.border_color = edge
-		s.set_content_margin_all(8)
+		s.set_content_margin_all(4)
+		s.content_margin_left = 8
+		s.content_margin_right = 12
 		add_theme_stylebox_override("panel", s)
 		modulate.a = dim
 	func reset() -> void:
@@ -722,7 +896,7 @@ class CaseFile extends PanelContainer:
 		_text.text = "Waiting"
 		_look(Look.EDGE, 0.55)
 	func open() -> void:
-		_text.text = "What did it?"
+		_text.text = "Now"
 		_look(Look.AMBER, 1.0)
 	func solve(right: bool, what: String, picture: String) -> void:
 		_pic.show_picture(picture)
@@ -770,12 +944,12 @@ func _how() -> Array:
 	return [
 		LearnKit.heading("How a case works"),
 		LearnKit.trio([
-			["dish-mix", "Six copies", "Every dish starts with 3 of each color."],
-			["question", "One cause", "Luck, an advantage or visitors. It's the same in all six."],
-			["magnifier", "Your clues", "Who leads, which colors got lost, lifespans and visitors."],
+			["dish-mix", "Same start", "Six dishes with 3 of each color."],
+			["hourglass", "Lids on", "A minute of blob life goes by in a few seconds."],
+			["question", "One cause", "Luck, an advantage or visitors. It's the same one in all six."],
 		], 92),
 		LearnKit.heading("What to do"),
-		LearnKit.rich("[b]1.[/b]  Click the lids to lift them. You need at least four dishes.\n[b]2.[/b]  Compare. Does the same color lead everywhere? Do the dishes keep all their colors?\n[b]3.[/b]  Not sure? Press [b]Six more copies[/b]. Then name the cause and choose your best proof.", 19),
+		LearnKit.rich("[b]1.[/b]  Watch the lids go on, wait a moment, then click one to lift them all.\n[b]2.[/b]  Compare your six dishes with the three pictures below them. Click the one that fits.\n[b]3.[/b]  Stuck? [b]Help me decide[/b] asks you two easy questions. [b]Try six fresh dishes[/b] gives you more to go on.\n[b]4.[/b]  Press [b]Watch it happen[/b] to see the same cause with the lids off.", 19),
 		LearnKit.note("A cause can come up twice, so you can't solve the last case by crossing out the others."),
 	]
 

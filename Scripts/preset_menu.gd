@@ -68,7 +68,7 @@ const PRESETS := [
 	},
 	{
 		"title": "Drift Detective",
-		"question": "Three mystery cases. Can you prove what changed the colors?",
+		"question": "Something changed these dishes. Can you tell what it was?",
 		"art": "l10.webp",
 		"scene": "res://Scenes/DriftDetective.tscn",
 	},
