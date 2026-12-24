@@ -117,6 +117,15 @@ func _stat(row: HBoxContainer, art: String, tip: String) -> Label:
 	row.add_child(cell)
 	return l
 
+# The parts a tour can light up.
+func part(what: String):
+	var col := get_child(0)
+	match what:
+		"numbers": return col.get_child(1)
+		"controls": return col.get_child(col.get_child_count() - 1)
+		"guide": return [col.get_child(0).get_child(1), col.get_child(0).get_child(2)]
+	return null
+
 func show_stats(alive: int, room: int, seconds: float, births: int, deaths: int) -> void:
 	_count.text = "%d/%d" % [alive, room] if room > 0 else str(alive)
 	_time.text = LabUI.clock(seconds)

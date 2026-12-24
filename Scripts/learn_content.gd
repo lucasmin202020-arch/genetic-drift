@@ -518,19 +518,19 @@ static func _new_color() -> Array:
 	return [
 		K.opener("The New Color", "One blob is born a color nobody has. What happens to it?", "blob-y1"),
 		K.heading("What you do"),
-		K.text("There are 12 blobs in the usual three colors. Press the button and one baby is born golden. That's a [b]mutation[/b]: a small copying mistake in a gene. Gold isn't better or worse than any other color."),
+		K.text("There are 12 blobs in the usual three colors. Press the button and the next baby is born golden. That's a [b]mutation[/b]: a small copying mistake in a gene. Gold isn't better or worse than any other color."),
 		K.lineup([
 			["Before", "rgbrgbrgbrgb", "4 · 4 · 4"],
 			["After", "rgbrgbnyrgbrgb", "one gold"],
 		], 44),
 		K.heading("What you'll see"),
-		K.text("Gold is often gone within a minute or two. It has to grow up and have a baby before it dies, and that takes luck. But about 1 time in 8, gold takes over the whole dish."),
+		K.text("Gold is often gone within a minute or two. It has to grow up and have a baby before it dies, and that takes luck. But about 1 time in 7, gold takes over the whole dish."),
 		K.big("Most new mutations [b]vanish[/b]. A very few win, by luck alone."),
 		K.text("In this small dish that chance is still pretty good. In a group of thousands it would be tiny. Even a [b]helpful[/b] mutation is usually lost while only one or two have it."),
 		K.beside("magnifier", "[b]Watch for[/b] the moment gold has its second blob. Two is much safer than one. Then try it a few more times and look at your score.", true, 118),
 		K.chat([
 			["blob-y1", "I took over the dish! I must be special."],
-			["blob-b2", "Seven golden babies before you didn't make it. You were the lucky one."],
+			["blob-b2", "Six golden babies before you didn't make it. You were the lucky one."],
 		]),
 	]
 

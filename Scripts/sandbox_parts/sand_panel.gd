@@ -112,6 +112,17 @@ func _build(exit_name: String) -> void:
 	speed_slider.tooltip_text = "How fast time runs (- and + work too). It speeds everybody up equally."
 	open_tab(0)
 
+func part(what: String):
+	match what:
+		"numbers": return [super.part("numbers"), _mix]
+		"guide": return get_child(0).get_child(0).get_child(1)
+		"tools": return _pages[0].get_child(0)
+		"tab1": return _tabs[1]
+		"disasters": return _pages[1].get_child(0)
+		"last": return _pages[1].get_child(_pages[1].get_child_count() - 1)
+		"page": return [_tabs[_tab], _pages[_tab]]
+	return super.part(what)
+
 func show_speed(index: int) -> void:
 	_speed_name.text = PACE_NAMES[index]
 	speed_slider.set_value(index)

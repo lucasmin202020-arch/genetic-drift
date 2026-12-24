@@ -347,10 +347,18 @@ func _on_reproduce(a: Dictionary, b: Dictionary, at: Vector2) -> void:
 		return
 	var i := dish_at(at)
 	if _is_full(i, at):
+		_no_room(a, b, at)
 		return
-	var color: int = a["color_trait"] if randf() > 0.5 else b["color_trait"]
-	add_blob(i, color, dishes[i].clamp_point(at, 12.0))
+	var baby := add_blob(i, _child_color(a, b), dishes[i].clamp_point(at, 12.0))
 	births += 1
+	_on_birth(a, b, baby)
+
+# A coin flip between the two parents.
+func _child_color(a: Dictionary, b: Dictionary) -> int:
+	return a["color_trait"] if randf() > 0.5 else b["color_trait"]
+
+func _no_room(_a: Dictionary, _b: Dictionary, _at: Vector2) -> void: pass
+func _on_birth(_a: Dictionary, _b: Dictionary, _baby: CharacterBody2D) -> void: pass
 
 func _is_full(i: int, _at: Vector2) -> bool:
 	return alive_in(i).size() >= dishes[i].cap
@@ -596,6 +604,7 @@ func begin() -> void:
 	_close_overlay()
 	hud.visible = true
 	start_simulation()
+	LabWelcome.offer(self)
 
 func _show_end(outcome: Dictionary) -> void:
 	await get_tree().create_timer(0.9, true, false, true).timeout

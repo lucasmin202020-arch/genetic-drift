@@ -95,6 +95,7 @@ var marks: Array = []
 var log_lines: Array = []                # newest first: [seconds, text]
 var _present: Array = []                 # which versions were alive a moment ago
 
+var spawned := 0                         # blobs added by hand
 var running := false
 var world := 0                           # every new world gets its own number
 var _last_world := 0
@@ -196,6 +197,7 @@ func set_speed(i: int) -> void:
 # ---------------------------------------------------------------------------
 func _show_start() -> void:
 	open_setup()
+	SandTour.offer(self)
 
 func open_setup() -> void:
 	if _setup or held:
@@ -663,6 +665,7 @@ func spawn_at(p: Vector2, first: bool) -> void:
 	var b := new_blob(dishes[0].clamp_point(p, 8.0), color, shape, eyes)
 	if spawn_adult:
 		b.age = b.maturation_time
+	spawned += 1
 	aim.squeeze()
 	FxBits.burst(self, p, "ring", LabUI.TINTS[color].lightened(0.3), 34.0)
 	if b.view:

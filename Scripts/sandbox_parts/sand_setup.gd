@@ -11,7 +11,7 @@ const MIXES := ["Even", "Random", "One rare", "Off"]
 const HELP := ["same number of each", "every blob is a surprise", "one blob is the odd one out", "everybody is the same"]
 
 var box                              # the Sandbox
-var _help: Array = []
+var _parts: Dictionary = {}              # what a tour can light up
 
 func _ready() -> void:
 	anchor_left = 1.0
@@ -38,6 +38,7 @@ func _ready() -> void:
 		b.pressed.connect(it[3])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(b)
+		_parts[it[1].to_lower()] = b
 	col.add_child(top)
 
 	col.add_child(LabUI.spring())
@@ -57,6 +58,8 @@ func _ready() -> void:
 		now.text = str(int(v))
 		box.remix())
 	col.add_child(slider)
+	_parts["count"] = [line, slider]
+	_parts["mix"] = []
 
 	col.add_child(_step("2", "How are they mixed?"))
 	for t in range(3):
@@ -73,6 +76,7 @@ func _ready() -> void:
 			help.text = HELP[i]
 			box.remix(), 36, 13))
 		col.add_child(both)
+		_parts["mix"].append(both)
 	var again := LabUI.icon_button("again", "Shuffle", "Same choices, different blobs", 14, 36)
 	again.pressed.connect(box.remix)
 	col.add_child(again)
@@ -83,6 +87,7 @@ func _ready() -> void:
 	go.pressed.connect(box.create_world)
 	LabUI.boing(go)
 	col.add_child(go)
+	_parts["go"] = go
 	if not box._stash.is_empty():
 		var back := LabUI.icon_button("back", "Back to my world", "Forget this and carry on where you were", 15, 40)
 		back.pressed.connect(box.back_to_world)
@@ -90,6 +95,9 @@ func _ready() -> void:
 	go.grab_focus.call_deferred()
 	modulate.a = 0.0
 	create_tween().set_ignore_time_scale(true).tween_property(self, "modulate:a", 1.0, 0.3)
+
+func part(what: String):
+	return _parts.get(what)
 
 static func _step(number: String, words: String) -> Control:
 	var r := LabUI.row(8)

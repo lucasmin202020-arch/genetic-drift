@@ -4,10 +4,11 @@ extends RefCounted
 # The words behind the Sandbox's Guide button.
 
 static func pages(box) -> Array:
-	return [["Start", "rocket", _start()], ["Tools", "dropper", _tools(box)], ["Events", "meteor", _events()], ["Why drift", "coin", _why()]]
+	return [["Start", "rocket", _start(box)], ["Tools", "dropper", _tools(box)], ["Events", "meteor", _events()], ["Why drift", "coin", _why()]]
 
-static func _start() -> Array:
+static func _start(box) -> Array:
 	return [
+		_tour_button(box),
 		LearnKit.rich("This is your own lab. No lesson, no score, no end. Change one thing, then watch what chance does with it.", 19),
 		LearnKit.trio([
 			["dish-mix", "1. Build a world", "Pick how many blobs and how they're mixed. The dish shows you live."],
@@ -19,6 +20,17 @@ static func _start() -> Array:
 		LearnKit.heading("Good to know"),
 		LearnKit.rich("[b]Pause[/b] (or Space) stops time, but every tool still works, so you can set things up calmly.\n[b]New world[/b] lets you build again. Your old world waits until you decide.\n[b]Speed[/b] goes from very slow to very fast. The - and + keys do the same.\nThe [b]trophy button[/b] next to the dish has six things to try.", 18),
 	]
+
+static func _tour_button(box) -> Control:
+	var line := LabUI.row(12)
+	var b := Look.button("Show me around", Vector2(210, 46), 17, true)
+	LabUI.boing(b)
+	b.pressed.connect(func():
+		box.get_tree().get_first_node_in_group("lab_overlay").close()
+		SandTour.again(box))
+	line.add_child(b)
+	line.add_child(LabUI.wrapped("A 2 minute tour where you try everything once. It starts in a new world.", 16, Look.DIM, 700))
+	return line
 
 static func _tools(box) -> Array:
 	var out: Array = [LearnKit.rich("Pick a tool on the Tools page, or press [b]1[/b] to [b]5[/b].", 19)]
