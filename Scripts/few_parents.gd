@@ -217,7 +217,7 @@ func _narrate() -> void:
 # ---------------------------------------------------------------------------
 func _verdict() -> Dictionary:
 	var f := _first_loser()
-	var words := "Both dishes held 21 blobs the whole time. On the left, [b]%d[/b] different blobs became parents. On the right, only [b]%d[/b] did.\n\nEvery baby is a copy of a parent, so fewer parents means bigger lucky swings." % [had_kids[0].size(), had_kids[1].size()]
+	var words := "Both dishes stayed just as crowded. On the left, [b]%d[/b] different blobs became parents. On the right, only [b]%d[/b] did.\n\nEvery baby is a copy of a parent, so fewer parents means bigger lucky swings." % [had_kids[0].size(), had_kids[1].size()]
 	if f == FEW:
 		return {"title": "Fewer parents, faster drift!", "picture": "crown", "words": words}
 	if f < 0:
