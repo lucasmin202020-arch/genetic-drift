@@ -505,8 +505,15 @@ static func _sandbox() -> Array:
 			["swirl", "Stir", "A gust that scatters blobs and breaks up clumps."],
 		], 88),
 		K.note("Keys 1 to 5 switch tools."),
+		K.heading("Three disasters"),
+		K.trio([
+			["meteor", "Meteor", "Hits one spot. Clumps of one color are in real trouble."],
+			["twister", "Tornado", "Carries blobs off. Some die, and the rest land somewhere new, even over a wall."],
+			["wave", "Flood", "Covers one side. Only the blobs on dry ground live."],
+		], 104),
+		K.note("They hit places, never colors. The tornado even works like gene flow, because it mixes groups that were apart."),
 		K.heading("The tabs"),
-		K.text("[b]Events[/b] has One Blob Down, Bottleneck, Random Meteor and Chaos Mode, which sets them off on a timer.\n[b]World[/b] changes the rules for every blob equally: how many fit, how long they live, how fast they move.\n[b]Data[/b] has the graph, the tracker and a log of what happened.\n[b]Goals[/b] has six challenges. There's no losing."),
+		K.text("[b]Events[/b] has One Blob Down, Bottleneck, the disasters and Chaos Mode, which sets them off on a timer.\n[b]World[/b] changes the rules for every blob equally: how many fit, how long they live, how fast they move.\n[b]Data[/b] has the graph, the tracker and a log of what happened.\n[b]Goals[/b] has six challenges. There's no losing."),
 		K.big("Nothing in the Sandbox picks on a trait. It's [b]still pure drift[/b].", "coin"),
 		K.beside("bricks", "[b]Try this:[/b] build a wall from edge to edge, then wait. The two sides will often end up with different colors. Then knock the wall down and watch them mix again."),
 	]

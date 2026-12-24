@@ -191,6 +191,12 @@ var log_lines: Array = []
 var prev_present: Array = []
 var data_timer: float = 0.0
 
+# --- TORNADO AND FLOOD ---
+# Both pick a place, never a trait. Only one can happen at a time. Empty when
+# nothing is happening. See TORNADO AND FLOOD further down.
+var disaster: Dictionary = {}
+var twister_tex: Texture2D = load("res://Graphics/Sandbox/twister_spin.webp")
+
 # --- GOALS ---
 # desc = what has to happen, tip = how to make it likely, shows = the drift
 # idea you just watched happen. All three appear on the Goals tab.
@@ -216,7 +222,7 @@ var goals: Array = [
 		"tip": "Draw walls edge to edge (Wall tool), then wait for each side to drift.",
 		"shows": "Populations cut off from each other drift apart."},
 	{"id": "wipeout", "title": "Wipeout", "done": false,
-		"desc": "One meteor kills every remaining blob of a version, so it's gone in a single hit.",
+		"desc": "One disaster (meteor, tornado or flood) takes every last blob of a version, so it's gone in a single hit.",
 		"tip": "Find a rare version that's clumped together, then aim the Meteor tool.",
 		"shows": "One random event can erase a version for good."},
 ]
@@ -350,6 +356,12 @@ class LabFront extends Node2D:
 			draw_string(font, tp + Vector2(2, 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(0, 0, 0, k * 0.8))
 			draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1.0, 0.95, 0.85, k))
 
+		if not host.disaster.is_empty():
+			if host.disaster["kind"] == "flood":
+				_draw_flood()
+			else:
+				_draw_tornado()
+
 		# stir waves
 		for w in host.waves:
 			var k2: float = clamp(float(w["t"]) / 0.6, 0.0, 1.0)
@@ -403,6 +415,62 @@ class LabFront extends Node2D:
 			4:  # stir
 				draw_arc(m, host.stir_r, 0.0, TAU, 56, Color(0.55, 0.85, 0.95, 0.55 * breathe), 2.0, true)
 				draw_arc(m, host.stir_r * 0.6, 0.0, TAU, 40, Color(0.55, 0.85, 0.95, 0.25 * breathe), 1.5, true)
+
+	func _draw_tornado():
+		var d: Dictionary = host.disaster
+		var foot: Vector2 = d["p"]
+		var show: float = clamp(minf(float(d["t"]), host.TORNADO_TIME - float(d["t"])) / 0.5, 0.0, 1.0)
+		var reach: float = host.TORNADO_R
+		draw_circle(foot, reach, Color(0.72, 0.62, 0.46, 0.13 * show))
+		draw_arc(foot, reach, pulse * 5.0, pulse * 5.0 + 4.6, 40, Color(0.86, 0.80, 0.68, 0.45 * show), 2.5, true)
+		var side: float = 210.0
+		var frame: int = int(float(d["t"]) * 16.0) % 8
+		var sway: float = sin(float(d["t"]) * 5.0) * 0.05
+		draw_set_transform(foot, sway, Vector2(show, show))
+		draw_texture_rect_region(host.twister_tex, Rect2(-side * 0.46, -side * 0.93, side, side),
+			Rect2(frame * 360, 0, 360, 360), Color(1, 1, 1, 0.90 * show))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _draw_flood():
+		var lab: Rect2 = host.LAB
+		var d: Dictionary = host.disaster
+		var side: int = d["side"]
+		var deep: float = d["level"]
+		if deep <= 1.0:
+			return
+		# Walk along the water's edge. side: 0 left, 1 right, 2 top, 3 bottom.
+		var upright: bool = side < 2
+		var length: float = lab.size.y if upright else lab.size.x
+		var edge := PackedVector2Array()
+		var foam := PackedVector2Array()
+		for i in range(41):
+			var along: float = length * i / 40.0
+			var out: float = clampf(deep + sin(along * 0.035 + pulse * 2.6) * 7.0 + sin(along * 0.081 - pulse * 3.7) * 4.0, 0.0, host.flood_span(side))
+			edge.append(_flood_point(lab, side, along, out))
+			foam.append(_flood_point(lab, side, along, maxf(out - 9.0, 0.0)))
+		var water := edge.duplicate()
+		water.append(_flood_point(lab, side, length, 0.0))
+		water.append(_flood_point(lab, side, 0.0, 0.0))
+		draw_colored_polygon(water, Color(0.07, 0.42, 0.88, 0.50))
+		for k in range(1, 4):
+			var ripple := PackedVector2Array()
+			for i in range(41):
+				var along2: float = length * i / 40.0
+				var out2: float = clampf(deep * (1.0 - k * 0.24) + sin(along2 * 0.05 + pulse * (1.4 + k * 0.3) + k * 2.0) * 6.0, 0.0, host.flood_span(side))
+				ripple.append(_flood_point(lab, side, along2, out2))
+			draw_polyline(ripple, Color(0.75, 0.92, 1.0, 0.16), 2.0, true)
+		draw_polyline(foam, Color(0.80, 0.94, 1.0, 0.35), 7.0, true)
+		draw_polyline(edge, Color(0.96, 0.99, 1.0, 0.92), 3.5, true)
+
+	func _flood_point(lab: Rect2, side: int, along: float, out: float) -> Vector2:
+		match side:
+			0:
+				return Vector2(lab.position.x + out, lab.position.y + along)
+			1:
+				return Vector2(lab.end.x - out, lab.position.y + along)
+			2:
+				return Vector2(lab.position.x + along, lab.position.y + out)
+		return Vector2(lab.position.x + along, lab.end.y - out)
 
 	func _draw_wall_preview():
 		var a: Vector2 = host.wall_start
@@ -787,6 +855,7 @@ func _process(delta):
 	if world_ready and running:
 		sim_time += delta
 		_tick_stir(delta)
+		_tick_disaster(delta)
 		_tick_chaos(delta)
 		graph_timer += delta
 		if graph_timer >= 0.25:
@@ -876,6 +945,7 @@ func _clear_world():
 	pinned_blob = null
 	hovered_blob = null
 	stir_boost.clear()
+	disaster = {}
 	for b in blobs:
 		if is_instance_valid(b):
 			b.queue_free()
@@ -1444,6 +1514,225 @@ func ev_random_meteor():
 		randf_range(LAB.position.y + meteor_r * 0.5, LAB.end.y - meteor_r * 0.5))
 	_meteor(p, meteor_r, "Random meteor")
 
+# ===========================================================================
+#  TORNADO AND FLOOD
+#  Tornado: crosses the lab and lifts every blob it touches. Some die. The
+#  rest land somewhere random, even on the far side of a wall, so it also mixes
+#  separated groups (gene flow).
+#  Flood: water covers part of the lab from one side. Blobs under it drown,
+#  blobs on dry ground live. A bottleneck where the place decides who is left.
+#  Neither one ever looks at a trait.
+# ===========================================================================
+const TORNADO_TIME := 6.5
+const TORNADO_R := 85.0
+const TORNADO_DEATHS := 0.5            # chance that a carried blob doesn't make it
+const FLOOD_RISE := 2.4
+const FLOOD_HOLD := 1.6
+const FLOOD_DRAIN := 2.0
+const FLOOD_DEPTH := 14.0              # this far under the edge, a blob drowns
+
+func _can_start_disaster() -> bool:
+	if not world_ready:
+		return false
+	if not disaster.is_empty():
+		_toast("Wait for the %s to pass." % disaster["kind"])
+		return false
+	if alive_cache.is_empty():
+		_toast("No blobs left.")
+		return false
+	return true
+
+func ev_tornado() -> bool:
+	if not _can_start_disaster():
+		return false
+	var from_left: bool = randf() < 0.5
+	var a := Vector2(LAB.position.x - 40.0, randf_range(LAB.position.y + 120.0, LAB.end.y - 60.0))
+	var b := Vector2(LAB.end.x + 40.0, randf_range(LAB.position.y + 120.0, LAB.end.y - 60.0))
+	disaster = {"kind": "tornado", "t": 0.0, "a": a if from_left else b, "b": b if from_left else a,
+		"bend": randf_range(-170.0, 170.0), "p": a if from_left else b, "carried": [], "caught": 0}
+	_begin_disaster()
+	return true
+
+func ev_flood() -> bool:
+	if not _can_start_disaster():
+		return false
+	var side: int = randi() % 4
+	disaster = {"kind": "flood", "t": 0.0, "side": side, "level": 0.0,
+		"reach": flood_span(side) * randf_range(0.40, 0.65)}
+	_begin_disaster()
+	return true
+
+func _begin_disaster():
+	disaster["dead"] = [[0, 0, 0], [0, 0, 0], [0, 0]]
+	disaster["dead_total"] = 0
+	_mark_event()
+	if not running:
+		_toast("The %s starts when you press Play." % disaster["kind"])
+
+# How far the water could go from this side: 0 left, 1 right, 2 top, 3 bottom.
+func flood_span(side: int) -> float:
+	return LAB.size.x if side < 2 else LAB.size.y
+
+func _tick_disaster(delta: float):
+	if disaster.is_empty():
+		return
+	disaster["t"] = float(disaster["t"]) + delta
+	if disaster["kind"] == "tornado":
+		_tick_tornado(delta)
+	else:
+		_tick_flood()
+
+func _disaster_kill(b):
+	for ti in range(3):
+		disaster["dead"][ti][_variant_of(b, ti)] += 1
+	disaster["dead_total"] = int(disaster["dead_total"]) + 1
+	_kill(b)
+
+func _tick_tornado(delta: float):
+	var u: float = clampf(float(disaster["t"]) / TORNADO_TIME, 0.0, 1.0)
+	var a: Vector2 = disaster["a"]
+	var z: Vector2 = disaster["b"]
+	var foot: Vector2 = a.lerp(z, u) + Vector2(0.0, sin(u * PI * 2.0) * float(disaster["bend"]))
+	foot.y = clampf(foot.y, LAB.position.y + 50.0, LAB.end.y - 20.0)
+	disaster["p"] = foot
+	var carried: Array = disaster["carried"]
+
+	# lift everyone it touches, once each
+	for b in alive_cache:
+		if b.has_meta("flying") or b.has_meta("landed") or b.global_position.distance_to(foot) > TORNADO_R:
+			continue
+		b.set_meta("flying", true)
+		carried.append({"b": b, "t": 0.0, "drop": randf_range(0.7, 1.7), "turn": (b.global_position - foot).angle(),
+			"layer": b.collision_layer, "mask": b.collision_mask})
+		b.collision_layer = 0
+		b.collision_mask = 0
+		disaster["caught"] = int(disaster["caught"]) + 1
+
+	for i in range(carried.size() - 1, -1, -1):
+		var c: Dictionary = carried[i]
+		if not is_instance_valid(c["b"]) or c["b"].is_dying:
+			carried.remove_at(i)
+			continue
+		var b = c["b"]
+		b.set_physics_process(false)            # Play and Pause switch it back on
+		c["t"] = float(c["t"]) + delta
+		c["turn"] = float(c["turn"]) + delta * 9.0
+		if not c.has("to"):
+			# going round and up the funnel
+			var up: float = minf(float(c["t"]) / 0.9, 1.0)
+			var wide: float = lerpf(34.0, 78.0, up)
+			var spot := foot + Vector2(cos(c["turn"]) * wide, sin(c["turn"]) * wide * 0.35 - 135.0 * up)
+			b.global_position = b.global_position.lerp(spot, minf(1.0, delta * 14.0))
+			b.rotation = float(c["turn"])
+			if float(c["t"]) >= float(c["drop"]) or u >= 1.0:
+				if randf() < TORNADO_DEATHS:
+					_let_go(c)
+					carried.remove_at(i)
+					_disaster_kill(b)
+				else:
+					c["from"] = b.global_position
+					c["to"] = _landing_spot()
+					c["t"] = 0.0
+		else:
+			# thrown clear, in an arc
+			var k: float = minf(float(c["t"]) / 0.75, 1.0)
+			var from: Vector2 = c["from"]
+			b.global_position = from.lerp(c["to"], k) - Vector2(0.0, sin(k * PI) * 90.0)
+			if k >= 1.0:
+				_let_go(c)
+				b.set_meta("landed", true)
+				b.set_physics_process(running)
+				carried.remove_at(i)
+
+	if u >= 1.0 and carried.is_empty():
+		_log("Tornado carried off %d, %d died" % [disaster["caught"], disaster["dead_total"]])
+		_end_disaster()
+
+func _let_go(c: Dictionary):
+	var b = c["b"]
+	b.rotation = 0.0
+	b.collision_layer = c["layer"]
+	b.collision_mask = c["mask"]
+	b.remove_meta("flying")
+
+# Anywhere in the lab that isn't on a wall or on top of another blob.
+func _landing_spot() -> Vector2:
+	var best: Vector2 = LAB.get_center()
+	for attempt in range(30):
+		var p := Vector2(randf_range(LAB.position.x + 45.0, LAB.end.x - 45.0), randf_range(LAB.position.y + 45.0, LAB.end.y - 45.0))
+		var clear: bool = true
+		for w in walls:
+			if _dist_to_seg(p, w["a"], w["b"]) < WALL_T * 0.5 + BLOB_R + 4.0:
+				clear = false
+		if not clear:
+			continue
+		best = p
+		var near = _blob_nearest(p, null)
+		if near == null or near.global_position.distance_to(p) > BLOB_R * 2.0:
+			return p
+	return best
+
+func _tick_flood():
+	var t: float = disaster["t"]
+	var reach: float = disaster["reach"]
+	var rising: bool = t < FLOOD_RISE + FLOOD_HOLD
+	if t < FLOOD_RISE:
+		disaster["level"] = reach * smoothstep(0.0, 1.0, t / FLOOD_RISE)
+	elif rising:
+		disaster["level"] = reach
+	else:
+		disaster["level"] = reach * (1.0 - smoothstep(0.0, 1.0, (t - FLOOD_RISE - FLOOD_HOLD) / FLOOD_DRAIN))
+	if rising:
+		var side: int = disaster["side"]
+		var dry: Vector2 = [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP][side]
+		for b in alive_cache:
+			var under: float = float(disaster["level"]) - _from_side(b.global_position, side)
+			if under > FLOOD_DEPTH:
+				_disaster_kill(b)
+			elif under > -BLOB_R * 1.4 and t >= FLOOD_RISE and b.direction.dot(dry) < 0.0:
+				b.direction = b.direction.bounce(dry)      # dry blobs turn back at the water
+	if t >= FLOOD_RISE + FLOOD_HOLD + FLOOD_DRAIN:
+		_log("Flood drowned %d" % disaster["dead_total"])
+		_end_disaster()
+
+func _from_side(p: Vector2, side: int) -> float:
+	match side:
+		0:
+			return p.x - LAB.position.x
+		1:
+			return LAB.end.x - p.x
+		2:
+			return p.y - LAB.position.y
+	return LAB.end.y - p.y
+
+# "Before" is everyone alive now plus everyone the disaster killed, so births
+# during the storm don't blur what the disaster itself did.
+func _end_disaster():
+	var kind: String = str(disaster["kind"])
+	var dead: Array = disaster["dead"]
+	var dead_total: int = disaster["dead_total"]
+	disaster = {}
+	_refresh_alive()
+	for b in alive_cache:
+		if b.has_meta("landed"):
+			b.remove_meta("landed")
+	last_event_name = kind.capitalize()
+	last_before = _counts_for(alive_cache)
+	last_before_total = alive_cache.size() + dead_total
+	for ti in range(3):
+		for v in range(dead[ti].size()):
+			last_before[ti][v] += dead[ti][v]
+	_snapshot_after()
+	for ti in range(3):
+		for v in range(dead[ti].size()):
+			if dead[ti][v] > 0 and last_after[ti][v] == 0:
+				_complete_goal("wipeout")
+	_arm_comeback(last_before_total)
+	if kind == "tornado":
+		_toast("The tornado killed %d. The rest it caught landed somewhere new." % dead_total)
+	else:
+		_toast("The flood drowned %d. Only the dry side made it." % dead_total)
+
 func _tick_chaos(delta: float):
 	if not chaos_on:
 		return
@@ -1458,8 +1747,16 @@ func _tick_chaos(delta: float):
 		ev_unlucky()
 		_toast("Chaos: one blob down.")
 	elif roll < 0.8:
-		ev_random_meteor()
-		_toast("Chaos: a meteor strikes.")
+		match randi() % 3:
+			0:
+				ev_random_meteor()
+				_toast("Chaos: a meteor strikes.")
+			1:
+				if ev_tornado():
+					_toast("Chaos: here comes a tornado.")
+			2:
+				if ev_flood():
+					_toast("Chaos: the water is rising.")
 	else:
 		ev_bottleneck()
 		_toast("Chaos: a %d%% bottleneck." % bottleneck_pct)
@@ -1920,7 +2217,7 @@ func _refresh_tool_card():
 			_slider_row(vb, "Crater size", 40, 170, 5, meteor_r,
 				func(v): return "%d px" % int(v),
 				func(v): meteor_r = v)
-			vb.add_child(_dim_text("Random Meteor in the Events tab uses this size too."))
+			vb.add_child(_dim_text("The Meteor in the Events tab uses this size too."))
 		T_WALL:
 			var count := Label.new()
 			count.text = "Walls built: %d / %d" % [walls.size(), MAX_WALLS]
@@ -1967,18 +2264,21 @@ func _build_events_tab(page: VBoxContainer):
 
 	var c3 := _card()
 	page.add_child(c3)
+	page.move_child(c3, 1)                   # first, right under the intro line
 	var v3: VBoxContainer = c3.get_child(0)
-	v3.add_child(_heading("Random Meteor"))
-	v3.add_child(_body_text("A meteor lands somewhere you didn't choose. Size comes from the Meteor tool."))
-	var b3 := _button("Fire", FIRE, Vector2(0, 34), 15)
-	b3.pressed.connect(ev_random_meteor)
-	v3.add_child(b3)
+	v3.add_child(_heading("Disasters"))
+	v3.add_child(_body_text("A meteor hits one spot. A tornado carries blobs off, even over walls. A flood covers one side."))
+	var trio := HBoxContainer.new()
+	trio.add_theme_constant_override("separation", 6)
+	v3.add_child(trio)
+	for it in [["Meteor", "meteor", ev_random_meteor], ["Tornado", "twister", ev_tornado], ["Flood", "wave", ev_flood]]:
+		trio.add_child(_disaster_button(it[0], it[1], it[2]))
 
 	var c4 := _card()
 	page.add_child(c4)
 	var v4: VBoxContainer = c4.get_child(0)
 	v4.add_child(_heading("Chaos Mode"))
-	v4.add_child(_body_text("Fires a random event on a timer: mostly single deaths, sometimes a meteor, now and then a bottleneck."))
+	v4.add_child(_body_text("Fires a random event on a timer: mostly single deaths, sometimes a disaster, now and then a bottleneck."))
 	_slider_row(v4, "Every", 10, 60, 5, chaos_interval,
 		func(v): return "%ds" % int(v),
 		func(v):
@@ -1998,6 +2298,33 @@ func _build_events_tab(page: VBoxContainer):
 	page.add_child(c5)
 	last_event_box = c5.get_child(0)
 
+# A picture with its name under it. Click it and the disaster happens.
+func _disaster_button(text: String, picture: String, action: Callable) -> Button:
+	var b := _button("", Color(0.20, 0.20, 0.25), Vector2(0, 84), 13)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(func(): action.call())
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 0)
+	b.add_child(col)
+	var pic := TextureRect.new()
+	pic.texture = load("res://Graphics/Learn/%s.webp" % picture)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(0, 54)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(pic)
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_override("font", _font(800))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(l)
+	return b
+
 func _style_chaos_button():
 	if chaos_btn == null:
 		return
@@ -2014,7 +2341,7 @@ func _refresh_last_event():
 		ch.queue_free()
 	last_event_box.add_child(_heading("Last event"))
 	if last_event_name == "" or last_before_total == 0:
-		last_event_box.add_child(_dim_text("Nothing yet. Fire an event or drop a meteor, and the before and after shares show up here."))
+		last_event_box.add_child(_dim_text("Nothing yet. Set off an event, and the before and after shares show up here."))
 		return
 	last_event_box.add_child(_body_text("%s:  %d → %d blobs" % [last_event_name, last_before_total, last_after_total]))
 	for ti in range(3):
@@ -2586,8 +2913,10 @@ func _guide_events() -> String:
 		"Events live in the Events tab. Each one is marked with a red line on the graph and written to the log.\n\n"
 		+ "[b]One Blob Down[/b]\nOne random blob dies. Even one death shifts the shares a little.\n\n"
 		+ "[b]Bottleneck[/b]\nA random share of everyone dies at once (50% to 95%, you choose). The few survivors' mix becomes the whole future.\n\n"
-		+ "[b]Random Meteor[/b]\nA crater lands somewhere random. Blobs are born next to their parents, so colors clump, and a meteor can wipe out a whole clump.\n\n"
-		+ "[b]Chaos Mode[/b]\nFires a random event every few seconds (you set how often). Half are single deaths, about a third are meteors, the rest bottlenecks.\n\n"
+		+ "[b]Meteor[/b]\nA crater lands somewhere random. Blobs are born next to their parents, so colors clump, and a meteor can wipe out a whole clump.\n\n"
+		+ "[b]Tornado[/b]\nIt crosses the lab and picks up every blob it touches. About half don't make it. The rest land somewhere random, even past a wall, so it can mix groups that were apart.\n\n"
+		+ "[b]Flood[/b]\nWater covers about half the lab from one side. Blobs under it drown and blobs on dry ground live. It's a bottleneck where the place decides who is left.\n\n"
+		+ "[b]Chaos Mode[/b]\nFires a random event every few seconds (you set how often). Half are single deaths, about a third are disasters, the rest bottlenecks.\n\n"
 		+ "[b]Last event[/b]\nShows every version's share just before and just after the latest event, so you can see what that one moment did."
 	)
 
