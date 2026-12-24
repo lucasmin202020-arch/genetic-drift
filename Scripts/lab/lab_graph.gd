@@ -21,6 +21,8 @@ var max_time := 20.0
 var bands: Array = []            # [{ "from": t, "to": t, "color": c }] shaded behind the lines
 var top_value := 100.0           # the value at the top of the plot
 var unit := "%"
+var guide := -1.0                # a dashed level to compare the line with
+var guide_words := ""
 var _heads: Array = []
 var _mouse := -1.0
 var _box := LabUI.inset(12)
@@ -31,7 +33,7 @@ static func make(high: float, tints: Array = LabUI.TINTS, heads: Array = ["blob-
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.colors = tints
 	for h in heads:
-		g._heads.append(load(LearnKit.ART_DIR + str(h) + ".webp") if str(h) != "" else null)
+		g._heads.append(LearnKit.art(str(h)) if str(h) != "" else null)
 	return g
 
 func _ready() -> void:
@@ -48,6 +50,7 @@ func clear_samples() -> void:
 	samples.clear()
 	marks.clear()
 	bands.clear()
+	guide = -1.0
 	max_time = 20.0
 	queue_redraw()
 
@@ -95,6 +98,10 @@ func _draw() -> void:
 		draw_dashed_line(Vector2(x, p.position.y), Vector2(x, p.end.y), Color("ffb03c"), 2.0, 5.0)
 		if str(m["text"]) != "":
 			draw_string(f, Vector2(x - 40, size.y - 6), str(m["text"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color("ffc85c"))
+	if guide >= 0.0:
+		var gy: float = _spot(p, 0, guide).y
+		draw_dashed_line(Vector2(p.position.x, gy), Vector2(p.end.x, gy), Color("8fe59a"), 2.0, 7.0)
+		draw_string(f, Vector2(p.position.x + 5, gy + 13), guide_words, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("a9efb2"))
 	if samples.is_empty():
 		return
 	var n: int = (samples[0]["pct"] as Array).size()

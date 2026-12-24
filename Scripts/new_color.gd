@@ -9,10 +9,10 @@ const POP := 12
 const GOLD := 3
 const ODDS := 7                       # measured over 316 golden babies: 45 took over (14%)
 
-# Kept for the whole visit, so the odds get clearer the longer you play.
-static var tries := 0
-static var vanished := 0
-static var won := 0
+# Kept in the browser, so the odds get clearer the longer you play.
+var vanished: int = Seen.recall("score", "gold_vanished", 0)
+var won: int = Seen.recall("score", "gold_won", 0)
+var tries: int = vanished + won      # one more while a golden baby is alive
 
 var best := 0                        # the most gold blobs alive at once
 var longest := 0.0
@@ -34,6 +34,10 @@ func _title() -> String: return "The New Color"
 func _question() -> String: return "One blob is born a color nobody has. What happens to it?"
 func _takeaway() -> String: return "Most new mutations [b]vanish[/b]. A very few take over, by luck alone."
 func _start_picture() -> String: return "blob-y1"
+func _check() -> Dictionary:
+	return {"ask": "A useful new mutation shows up in one single frog. What most likely happens to it?",
+		"picks": [["crown", "It spreads, because it helps"], ["puddle-y", "It gets lost by bad luck"], ["", "Every frog gets it at once"]],
+		"right": 1, "why": "One copy is easy to lose. Even a useful mutation usually vanishes before selection can help it."}
 
 func _start_page() -> Array:
 	return [
@@ -152,6 +156,7 @@ func _narrate() -> void:
 	longest = maxf(longest, sim_time - _born_at)
 	if g == 0:
 		vanished += 1
+		Seen.keep("score", "gold_vanished", vanished)
 		note("Gold vanished after %d seconds" % int(sim_time - _born_at))
 		phase = READY
 		_show_score()
@@ -176,6 +181,7 @@ func _fired_line() -> String:
 func _check_end() -> void:
 	if fired > 0 and gold() > 0 and colors_left(0) == 1:
 		won += 1
+		Seen.keep("score", "gold_won", won)
 		note("Gold took over the whole dish")
 		_show_score()
 		finish(_summary())

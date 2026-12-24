@@ -17,6 +17,8 @@ extends Node2D
 #    _build_body()  what the panel shows (default: live bars and a graph)
 #    _narrate()     what the little blob says during the run
 #    _check_end()   when the run is over, and _results() what it shows then
+#    _undecided()   true = when time runs out, fast-forward to the real ending
+#    _check()       one quick question before moving on to the next lesson
 #
 #  FAIRNESS. Every blob follows the same rules whatever its color: same speed
 #  range, same jittered lifespan, same odds. A child copies one random parent.
@@ -30,7 +32,7 @@ const SETTLE := 1.5                  # seconds before a run may end
 const SAMPLE_EVERY := 0.25
 const DISH_AT := Vector2(423, 344)   # the middle of the open bench
 const NAMES := LabUI.NAMES
-const TINTS := LabUI.TINTS
+var TINTS: Array: get = _tints       # the color-blind switch can change these
 
 # --- the setup, changed by _plan() ---
 var dishes: Array = []
@@ -56,6 +58,8 @@ var grown := false
 var lost_said: Array = [false, false, false, false]
 var middle_said := false
 var speed_index := 3
+var rushing := false                 # time ran out, and we're fast-forwarding to the winner
+var _rush_for := 0.0
 var picks: Array = []                # what the player guessed, -1 = nothing yet
 
 # --- the screen ---
@@ -68,6 +72,7 @@ var bars: Array = []                 # per dish: {"tubes": [LabBar], "texts": [L
 var _sample_wait := 0.0
 var _track_wait := 0.0
 var _overlay: Node = null
+var _outcome: Dictionary = {}
 
 # ---------------------------------------------------------------------------
 #  WHAT A LESSON FILLS IN
@@ -84,6 +89,8 @@ func _guesses() -> Array: return []
 func _why() -> Array: return []
 func _how() -> Array: return []
 func _on_new_run() -> void: pass
+func _undecided() -> bool: return false
+func _check() -> Dictionary: return {}
 func _opening_line() -> String:
 	return "These blobs are babies. Nobody can have kids until they grow up."
 
@@ -95,7 +102,9 @@ func _lifespan_of(_dish: int, _color: int) -> float:
 # ---------------------------------------------------------------------------
 func _ready() -> void:
 	randomize()
+	Sight.on()                       # sets the colors before anything is drawn
 	_plan()
+	Sight.shapes_are_traits = show_all_traits
 	for g in _guesses():
 		picks.append(-1)
 	lab = LabView.new()
@@ -284,6 +293,7 @@ func say(text: String, who: String = "") -> void:
 # ---------------------------------------------------------------------------
 func start_simulation() -> void:
 	clear_blobs()
+	stop_rush()
 	simulation_running = true
 	ended = false
 	held = false
@@ -417,6 +427,8 @@ func _process(delta: float) -> void:
 		return
 	if grown:
 		_narrate()
+	if rushing:
+		_rush(delta)
 	_check_end()
 
 func _take_sample() -> void:
@@ -524,7 +536,7 @@ func _check_end() -> void:
 		finish(_died_out())
 	elif winner_of(0) >= 0:
 		finish(_took_over(winner_of(0)))
-	elif sim_time >= time_limit:
+	elif sim_time >= time_limit and not still_rushing():
 		finish(_time_up(leader_of(0)))
 
 func _took_over(c: int) -> Dictionary:
@@ -532,7 +544,58 @@ func _took_over(c: int) -> Dictionary:
 	return {"title": "%s took over!" % name_text, "picture": LabUI.BLOB_PICS[c],
 		"words": "Every blob is %s now, so the color is [b]fixed[/b]. The others are gone for good.\n\n%s wasn't better at anything. It got lucky. Run it again and you may get a different winner." % [name_text.to_lower(), name_text]}
 
+# Stopping the clock early would favor the common colors, because a rare color
+# needs longer to win. So when time runs out the same run plays on, just much
+# faster, until there is a winner. The rules don't change.
+const RUSH := [8.0, 18.0]            # how fast it starts, and how fast it gets
+const RUSH_MOST := 1500.0            # nobody has ever needed this long
+
+func still_rushing() -> bool:
+	if not _undecided() or sim_time >= RUSH_MOST:
+		return false
+	if not rushing:
+		rushing = true
+		_rush_for = 0.0
+		say("Time's up, and there's no winner yet. [b]Fast-forward![/b] Same blobs, same rules, just quicker.", "rocket")
+		panel.show_rush(true)
+	return true
+
+func _rush(delta: float) -> void:
+	_rush_for += delta / maxf(Engine.time_scale, 0.01)
+	Engine.time_scale = lerpf(RUSH[0], RUSH[1], clampf(_rush_for / 6.0, 0.0, 1.0))
+	# more small steps instead of a few big ones, so blobs still bump properly
+	Engine.physics_ticks_per_second = int(Engine.time_scale * 20.0)
+	Engine.max_physics_steps_per_frame = 16
+
+func stop_rush() -> void:
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 8
+	if rushing:
+		rushing = false
+		panel.show_rush(false)
+		set_speed(speed_index)
+
+# More than one color shares the lead.
+func tied(i: int) -> bool:
+	var n := counts_in(i)
+	return n.max() > 0 and n.count(n.max()) > 1
+
+func leaders_of(i: int) -> Array:
+	var n := counts_in(i)
+	return range(n.size()).filter(func(c): return n[c] == n.max())
+
+# Names joined the way you'd say them: "Red", "Red and blue".
+static func names_of(idx: Array) -> String:
+	var out := ""
+	for i in range(idx.size()):
+		var n: String = LabUI.NAMES[idx[i]]
+		out += n if i == 0 else ((" and " if i == idx.size() - 1 else ", ") + n.to_lower())
+	return out
+
 func _time_up(c: int) -> Dictionary:
+	if tied(0):
+		return {"title": "It's a tie!", "picture": "dish-mix",
+			"words": "Time ran out with %s level at %d%% each.\n\nNo color was better. With more time, one lucky color would end up with everything." % [names_of(leaders_of(0)).to_lower(), int(round(shares_in(0)[c]))]}
 	return {"title": "%s is ahead!" % NAMES[c], "picture": LabUI.BLOB_PICS[c],
 		"words": "Time ran out with %s at %d%%.\n\nNo color was better. Chance pushed %s ahead, and with more time one color would end up with everything." % [NAMES[c].to_lower(), int(round(shares_in(0)[c])), NAMES[c].to_lower()]}
 
@@ -545,10 +608,12 @@ func finish(outcome: Dictionary) -> void:
 		return
 	ended = true
 	simulation_running = false
+	stop_rush()
 	freeze(true)
 	_take_sample()
 	update_tracker()
 	touch.clear()
+	Seen.done(scene_file_path)
 	outcome.merge({"blocks": _results(), "facts": _facts(), "takeaway": _takeaway(), "replies": _replies()})
 	_show_end(outcome)
 
@@ -624,7 +689,17 @@ func _show_end(outcome: Dictionary) -> void:
 	if not ended:
 		return
 	_close_overlay()
+	_outcome = outcome
 	_overlay = LabEnding.make(self, outcome)
+	add_child(_overlay)
+
+# The results page again, after a scoreboard changed.
+func refresh_end() -> void:
+	if not ended or _outcome.is_empty():
+		return
+	_outcome["blocks"] = _results()
+	_close_overlay()
+	_overlay = LabEnding.make(self, _outcome, false)
 	add_child(_overlay)
 
 func run_again() -> void:
@@ -655,6 +730,7 @@ func open_learn() -> void:
 	var menu: Node = load(INFO_SCENE).instantiate()
 	menu.set("overlay_mode", true)
 	layer.add_child(menu)
+	menu.open_guide(_title())
 	var was := tree.paused
 	tree.paused = true
 	menu.connect("closed", func():
@@ -672,6 +748,8 @@ func toggle_pause() -> void:
 
 func set_speed(i: int) -> void:
 	speed_index = clampi(i, 0, LabPanel.SPEEDS.size() - 1)
+	if rushing:
+		return
 	Engine.time_scale = LabPanel.SPEEDS[speed_index]
 	panel.show_speed(speed_index)
 
@@ -687,5 +765,11 @@ func touch_area() -> Rect2:
 func blobs_age() -> bool:
 	return true
 
+func _tints() -> Array:
+	return LabUI.TINTS
+
 func _exit_tree() -> void:
+	Sight.shapes_are_traits = false
 	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 8

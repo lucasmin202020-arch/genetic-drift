@@ -19,7 +19,7 @@ signal pause
 signal speed(index: int)
 
 const WIDTH := 304.0
-const SPEEDS := [0.25, 0.5, 0.75, 1.0, 1.25]
+const SPEEDS := [0.25, 0.5, 0.75, 1.0, 2.0]
 const SPEED_NAMES := ["Very slow", "Slow", "Relaxed", "Normal", "Fast"]
 
 var body: VBoxContainer
@@ -52,7 +52,7 @@ func _build(exit_name: String) -> void:
 	var out := LabUI.icon_button("back", exit_name, "Back to %s" % exit_name, 14)
 	out.pressed.connect(func(): back.emit())
 	var why := LabUI.icon_button("target", "About", "Pause and read what this lab shows and how to run it", 14)
-	why.icon = load(LearnKit.ART_DIR + "question.webp")
+	why.icon = LearnKit.art("question")
 	why.pressed.connect(func(): about.emit())
 	var study := LabUI.icon_button("book", "Learn", "Pause and open Learn", 14)
 	study.pressed.connect(func(): learn.emit())
@@ -135,6 +135,13 @@ func show_stats(alive: int, room: int, seconds: float, births: int, deaths: int)
 func show_speed(index: int) -> void:
 	_speed_name.text = SPEED_NAMES[index]
 	speed_slider.set_value(index)
+
+# While a lab fast-forwards, the slider only watches.
+func show_rush(on: bool) -> void:
+	speed_slider.mouse_filter = Control.MOUSE_FILTER_IGNORE if on else Control.MOUSE_FILTER_STOP
+	speed_slider.modulate.a = 0.45 if on else 1.0
+	_speed_name.text = "Fast-forward" if on else SPEED_NAMES[int(speed_slider.value)]
+	_speed_name.add_theme_color_override("font_color", Look.AMBER if on else Look.WHITE)
 
 func show_paused(on: bool) -> void:
 	pause_button.text = "Play" if on else "Pause"

@@ -52,7 +52,7 @@ var asleep := false           # eyes shut
 # Reads the blob's traits and puts on the matching mesh, skin and eyes.
 func dress() -> void:
 	color = blob.color_trait
-	kind = blob.shape_trait
+	kind = Sight.kind(color, blob.shape_trait)
 	eyes = blob.eye_count
 	var d := LabView.info(color, kind)
 	_cu = d["cu"]

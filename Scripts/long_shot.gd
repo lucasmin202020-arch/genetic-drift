@@ -6,9 +6,9 @@ extends DriftLab
 
 const MIX := [2, 2, 8]
 
-# Kept for the whole visit, not just one run.
-static var wins: Array = [0, 0, 0]
-static var unfinished := 0
+# Kept in the browser, so it grows from visit to visit. Every run counts: a run
+# that was cut short would favor blue, because rare colors take longer to win.
+var wins: Array = LabScore.recall("long_shot")
 
 func _plan() -> void:
 	dishes = [LabDish.round_dish(DISH_AT, 400).holds(14, MIX.duplicate())]
@@ -20,6 +20,11 @@ func _title() -> String: return "The Long Shot"
 func _question() -> String: return "Can a rare color beat a common one on luck alone?"
 func _takeaway() -> String: return "Your chance of taking over is [b]your share at the start[/b]."
 func _start_picture() -> String: return "blob-r2"
+func _undecided() -> bool: return true          # always play to a real winner
+func _check() -> Dictionary:
+	return {"ask": "A dish has 5 yellow blobs and 15 pink ones, and neither is better. What is yellow's chance of taking over?",
+		"picks": [["", "None, it's outnumbered"], ["", "1 in 4"], ["", "1 in 2"]],
+		"right": 1, "why": "Yellow has 5 of the 20 blobs. That's a quarter of the dish, so it wins 1 time in 4."}
 
 func _start_page() -> Array:
 	return [
@@ -27,9 +32,6 @@ func _start_page() -> Array:
 		LearnKit.rich("Same rules as Lesson 1, but the start isn't even. Blue has a big head start, and it still isn't better at anything.", 19),
 		LearnKit.rich("A scoreboard counts who wins each run. The more you run it, the more it tells you.", 19),
 	]
-
-static func expected(c: int) -> int:
-	return int(round(float(MIX[c]) / 12.0 * 100.0))
 
 func _guesses() -> Array:
 	return [
@@ -45,41 +47,15 @@ func _guesses() -> Array:
 	]
 
 func _took_over(c: int) -> Dictionary:
-	wins[c] += 1
+	LabScore.add("long_shot", wins, c)
 	if c == 2:
 		return {"title": "Blue took over!", "picture": "blob-b1",
 			"words": "The favorite won. Blue started with 67% of the blobs, so this is what you'd expect most of the time.\n\nBlue was never better. It just had more tickets in the draw."}
 	return {"title": "The long shot came in!", "picture": LabUI.BLOB_PICS[c],
 		"words": "%s started with only 17%% of the blobs and still took over.\n\nThat's rare, but it was always possible. Nothing about %s was special. This was simply its lucky run." % [NAMES[c], NAMES[c].to_lower()]}
 
-func _time_up(c: int) -> Dictionary:
-	unfinished += 1
-	var out := super._time_up(c)
-	out["words"] = "Time ran out before anyone won, with %s at %d%%.\n\nThis run doesn't count on the scoreboard." % [NAMES[c].to_lower(), int(round(shares_in(0)[c]))]
-	return out
-
-func _died_out() -> Dictionary:
-	unfinished += 1
-	return super._died_out()
-
 func _results() -> Array:
-	var out := super._results()
-	var total: int = wins[0] + wins[1] + wins[2]
-	var rows: Array = []
-	for c in [2, 0, 1]:
-		var got := "%d of %d" % [wins[c], total] if total > 0 else "none yet"
-		if total > 0:
-			got += "  (%d%%)" % int(round(float(wins[c]) / float(total) * 100.0))
-		rows.append([LabUI.blob_picture(c, 34), "%d%%" % expected(c), got])
-	var box := LabUI.column(2)
-	box.add_child(LabUI.heading("Your scoreboard", 19))
-	box.add_child(LabUI.table(["", "should win", "has won"], rows, 16))
-	var note := "Too few runs to judge yet. Keep going!" if total < 6 else "The more you run it, the closer these get."
-	if unfinished > 0:
-		note += " (%d run%s didn't finish.)" % [unfinished, "" if unfinished == 1 else "s"]
-	box.add_child(LabUI.wrapped(note, 14, Look.DIM))
-	out.append(box)
-	return out
+	return super._results() + [LabScore.box(self, "long_shot", wins, MIX, lifespan, [2, 0, 1])]
 
 func _narrate() -> void:
 	var n := counts_in(0)
@@ -95,11 +71,11 @@ func _how() -> Array:
 		LearnKit.heading("How the dish works"),
 		LearnKit.trio([
 			["blob-b1", "8 blue, 2 red, 2 green", "Color does nothing. Everyone lives and breeds the same way."],
-			["trophy", "One color wins", "The run ends when a single color is left."],
+			["trophy", "One color wins", "The run ends when a single color is left. After 2:30 it fast-forwards."],
 			["wheel", "The scoreboard", "It compares who won with who should have."],
 		], 96),
 		LearnKit.heading("What to do"),
-		LearnKit.rich("[b]1.[/b]  Guess the winner before you start.\n[b]2.[/b]  Watch how fast a rare color drops to a single blob.\n[b]3.[/b]  Run it six times or more, then compare the two columns on the scoreboard.", 19),
+		LearnKit.rich("[b]1.[/b]  Guess the winner before you start.\n[b]2.[/b]  Watch how fast a rare color drops to a single blob.\n[b]3.[/b]  Run it twice yourself. Then press [b]Run 20 quickly[/b] on the results page and compare the two columns.", 19),
 	]
 
 func _why() -> Array:

@@ -124,7 +124,7 @@ func _draw() -> void:
 		draw_string(_font, Vector2(x, y + 10), "Never gets old here", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Look.DIM)
 
 func _picture(b) -> Texture2D:
-	var key := "%s-%s%d" % [LabView.KIND_KEYS[b.shape_trait], LabView.COLOR_KEYS[b.color_trait], b.eye_count]
+	var key := "%s-%s%d" % [LabView.KIND_KEYS[Sight.kind(b.color_trait, b.shape_trait)], LabView.COLOR_KEYS[b.color_trait], b.eye_count]
 	if not _pics.has(key):
 		_pics[key] = load(LearnKit.ART_DIR + key + ".webp")
 	return _pics[key]

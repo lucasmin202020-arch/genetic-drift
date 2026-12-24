@@ -4,6 +4,9 @@ extends DriftLab
 # 12 blobs, 4 of each color, one dish. A color can take over without being
 # better at anything.
 
+# Kept in the browser, so it grows from visit to visit.
+var wins: Array = LabScore.recall("pure_luck")
+
 func _plan() -> void:
 	dishes = [LabDish.round_dish(DISH_AT, 400).holds(16, [4, 4, 4])]
 	lifespan = 32.0
@@ -14,12 +17,25 @@ func _title() -> String: return "Pure Luck"
 func _question() -> String: return "Does a color have to be better to take over?"
 func _takeaway() -> String: return "A color can take over with [b]no advantage at all[/b]. Luck is enough."
 func _start_picture() -> String: return "coin"
+func _undecided() -> bool: return true          # always play to a real winner
+
+func _took_over(c: int) -> Dictionary:
+	LabScore.add("pure_luck", wins, c)
+	return super._took_over(c)
+
+func _results() -> Array:
+	return super._results() + [LabScore.box(self, "pure_luck", wins, [4, 4, 4], lifespan, [0, 1, 2])]
+
+func _check() -> Dictionary:
+	return {"ask": "Green took over a dish. What does that tell you about green?",
+		"picks": [["crown", "It was better at surviving"], ["coin", "It got lucky"], ["blob-g1", "It started with more blobs"]],
+		"right": 1, "why": "Every color had the same rules and the same start. One of them had to win in the end, and this time luck picked green."}
 
 func _start_page() -> Array:
 	return [
 		LearnKit.trio([["blob-r1", "4 red", ""], ["blob-g1", "4 green", ""], ["blob-b1", "4 blue", ""]], 96),
 		LearnKit.rich("No color gets any help. When two grown-ups bump, they have a baby, and a {coin} [b]coin flip[/b] picks which parent's color it gets.", 19),
-		LearnKit.rich("Watch until one color is all that's left.", 19),
+		LearnKit.rich("Watch until one color is all that's left. If that takes longer than 3 minutes, the lab fast-forwards to the winner.", 19),
 	]
 
 func _guesses() -> Array:

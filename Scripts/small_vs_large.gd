@@ -26,6 +26,12 @@ func _title() -> String: return "Small vs Large"
 func _question() -> String: return "Why does group size change how fast drift works?"
 func _takeaway() -> String: return "Drift is [b]fast and wild[/b] in small groups, slow and steady in big ones."
 func _start_picture() -> String: return "dish-mix"
+# play on until one of the two has settled
+func _undecided() -> bool: return colors_left(0) > 1 and colors_left(1) > 1
+func _check() -> Dictionary:
+	return {"ask": "10 wolves live on an island and 1,000 on the mainland. Where does chance change the mix faster?",
+		"picks": [["dish-b", "On the island"], ["dish-mix", "On the mainland"], ["", "The same in both"]],
+		"right": 0, "why": "With 10 wolves, a single lucky or unlucky one changes a tenth of the group. Among 1,000 it hardly shows."}
 
 func _on_new_run() -> void:
 	_said = [false, false]
@@ -48,7 +54,7 @@ func _guesses() -> Array:
 				var s: bool = winner_of(0) >= 0
 				var l: bool = winner_of(1) >= 0
 				if not s and not l:
-					return [-1, "Neither dish got there this time. The small one usually does first."]
+					return []
 				if s and l:
 					return [-1, "Both settled this time! Usually the small one is far ahead."]
 				var first := 0 if s else 1
@@ -98,7 +104,7 @@ func _how() -> Array:
 		LearnKit.trio([
 			["dish-mix", "Two sealed dishes", "9 blobs and 27 blobs. Nobody can cross."],
 			["blob-g1", "Same crowding", "The small dish is smaller, so both feel equally full."],
-			["hourglass", "The end", "The run stops when both settle, or when time is up."],
+			["hourglass", "The end", "The run stops when both settle. After 2:45, one is enough."],
 		], 96),
 		LearnKit.heading("What to do"),
 		LearnKit.rich("[b]1.[/b]  Guess which dish settles on one color first.\n[b]2.[/b]  Watch both graphs for 20 seconds. Which one jumps more?\n[b]3.[/b]  Run it three times and compare how far each dish moved.", 19),

@@ -34,7 +34,7 @@ func _ready() -> void:
 	for it in [["back", "Modes", "Back to Modes", box.leave], ["", "Guide", "How everything in the Sandbox works", box.open_about], ["book", "Learn", "Open Learn", box.open_learn]]:
 		var b := LabUI.icon_button(it[0] if it[0] != "" else "book", it[1], it[2], 14)
 		if it[0] == "":
-			b.icon = load(LearnKit.ART_DIR + "question.webp")
+			b.icon = LearnKit.art("question")
 		b.pressed.connect(it[3])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(b)

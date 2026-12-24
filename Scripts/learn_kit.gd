@@ -20,6 +20,10 @@ const SHORT := {"r": "blob-r1", "g": "blob-g1", "b": "blob-b1"}
 
 static var _plots: Dictionary = {}
 
+# A picture by name. Blobs change shape while the color-blind switch is on.
+static func art(file: String) -> Texture2D:
+	return load(ART_DIR + Sight.picture(file) + ".webp")
+
 static func plot_box(chart: String) -> Rect2:
 	if _plots.is_empty():
 		_plots = (load(ART_DIR + "plot.json") as JSON).data
@@ -34,7 +38,7 @@ static func _fill(text: String, icon: int) -> String:
 	var out := text
 	for m in re.search_all(text):
 		var file: String = SHORT.get(m.get_string(1), m.get_string(1))
-		out = out.replace(m.get_string(), "[img=%dx%d]%s%s.webp[/img]" % [icon, icon, ART_DIR, file])
+		out = out.replace(m.get_string(), "[img=%dx%d]%s%s.webp[/img]" % [icon, icon, ART_DIR, Sight.picture(file)])
 	return out
 
 static func rich(text: String, size_px: int, color: Color = WORDS, weight: int = 650) -> RichTextLabel:
@@ -275,7 +279,7 @@ static func all_kinds() -> Control:
 		grid.add_child(_mid(str(c[1]) + "  ", 17))
 		for kind in ["blob", "star", "flower"]:
 			for eyes in ["1", "3"]:
-				grid.add_child(LearnSprite.make("%s-%s%s" % [kind, c[0], eyes], 88))
+				grid.add_child(LearnSprite.make("%s-%s%s" % [kind, c[0], eyes], 88, true))
 	return grid
 
 # Nine dishes that start the same and end differently.

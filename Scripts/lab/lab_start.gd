@@ -46,7 +46,7 @@ func _ready() -> void:
 	top.add_child(out)
 	top.add_child(LabUI.spring())
 	var why := LabUI.icon_button("target", "About", "The whole story, and how to run it", 17, 44)
-	why.icon = load(LearnKit.ART_DIR + "question.webp")
+	why.icon = LearnKit.art("question")
 	why.pressed.connect(lab.open_about)
 	top.add_child(why)
 	var study := LabUI.icon_button("book", "Learn", "Open Learn", 17, 44)
@@ -117,7 +117,7 @@ func _ask(i: int, ask: Dictionary) -> Control:
 		var p: Array = ask["picks"][k]
 		var b := Look.button(str(p[1]), Vector2(0, 44), 16)
 		if str(p[0]) != "":
-			b.icon = load(LearnKit.ART_DIR + str(p[0]) + ".webp")
+			b.icon = LearnKit.art(str(p[0]))
 			b.add_theme_constant_override("icon_max_width", 34)
 			b.add_theme_constant_override("h_separation", 4)
 		b.toggle_mode = true

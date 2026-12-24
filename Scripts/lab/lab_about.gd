@@ -75,7 +75,7 @@ func _build(title: String) -> void:
 	head.add_child(LabUI.gap(6, 0))
 	for i in range(_pages.size() if _pages.size() > 1 else 0):
 		var b := LabUI.icon_button("target", _pages[i][0], "", 17 if _pages.size() < 3 else 16, 46)
-		b.icon = load(LearnKit.ART_DIR + str(_pages[i][1]) + ".webp")
+		b.icon = LearnKit.art(str(_pages[i][1]))
 		b.pressed.connect(show_page.bind(i))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(b)

@@ -3,8 +3,10 @@ extends RefCounted
 
 # ===========================================================================
 #  SEEN
-#  Remembers which first-time tours this visitor has already been offered. On
-#  the website it's kept in the browser, so it survives a reload.
+#  Everything DriftSim remembers about this visitor: which first-time tours
+#  were offered, which lessons are done, the scoreboards, and the color-blind
+#  switch. On the website it's kept in the browser, so it survives a reload.
+#  Nothing here is ever sent anywhere.
 # ===========================================================================
 
 const FILE := "user://seen.cfg"
@@ -20,5 +22,21 @@ static func has(what: String) -> bool:
 	return _file().get_value("seen", what, false)
 
 static func add(what: String) -> void:
-	_file().set_value("seen", what, true)
+	keep("seen", what, true)
+
+# --- finished lessons and events, by the scene they live in ---
+static func is_done(scene: String) -> bool:
+	return _file().get_value("done", scene.get_file().get_basename(), false)
+
+static func done(scene: String) -> void:
+	if not is_done(scene):
+		keep("done", scene.get_file().get_basename(), true)
+
+# --- anything else: scoreboards and switches ---
+static func recall(group: String, what: String, or_else):
+	var v = _file().get_value(group, what, or_else)
+	return v.duplicate(true) if v is Array or v is Dictionary else v
+
+static func keep(group: String, what: String, value) -> void:
+	_file().set_value(group, what, value)
 	_file().save(FILE)

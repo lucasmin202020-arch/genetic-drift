@@ -83,6 +83,15 @@ func open_at(section: int, entry: int) -> void:
 	_open_section(section)
 	_select_entry(clampi(entry, 0, SECTIONS[section]["entries"].size() - 1))
 
+# The guide of one lab, by its name: "Gene Flow" finds "5  Gene Flow".
+func open_guide(lab_name: String) -> void:
+	for i in range(SECTIONS.size()):
+		var entries: Array = SECTIONS[i]["entries"]
+		for k in range(entries.size()):
+			if str(entries[k]["group"]) != "" and str(entries[k]["title"]).ends_with(lab_name):
+				open_at(i, k)
+				return
+
 func _fit_to_window():
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2.ZERO

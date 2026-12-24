@@ -158,7 +158,7 @@ func _build_hud() -> void:
 
 	# the goals, in the free corner next to the dish
 	_chip = LabUI.icon_button("target", "Goals", "Six things to try, if you want a target", 15, 42)
-	_chip.icon = load(LearnKit.ART_DIR + "trophy.webp")
+	_chip.icon = LearnKit.art("trophy")
 	_chip.position = Vector2(16, 52)
 	_chip.pressed.connect(func(): goals.open_page())
 	root.add_child(_chip)

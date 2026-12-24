@@ -8,8 +8,7 @@ const EDGE := 1.55
 const HELPED := 0            # red
 const RIGHT := 1
 
-static var wins: Array = [[0, 0, 0], [0, 0, 0]]
-static var runs := 0
+var wins: Array = [LabScore.recall("just_luck"), LabScore.recall("red_helped")]
 
 var _said: Array = [false, false]
 var _climb_said := false
@@ -27,8 +26,13 @@ func _plan() -> void:
 
 func _title() -> String: return "Drift vs Selection"
 func _question() -> String: return "How is a real advantage different from pure luck?"
-func _takeaway() -> String: return "Drift wanders anywhere. Selection climbs [b]the same way every time[/b]."
+func _takeaway() -> String: return "Drift wanders anywhere. Selection climbs [b]the same way nearly every time[/b]."
 func _start_picture() -> String: return "crown"
+func _undecided() -> bool: return colors_left(0) > 1 or colors_left(1) > 1
+func _check() -> Dictionary:
+	return {"ask": "In 9 of 10 separate ponds, the darker fish took over. What's the best explanation?",
+		"picks": [["coin", "Drift. Luck can do anything"], ["crown", "Selection. Being dark helps there"], ["", "Nobody can say anything"]],
+		"right": 1, "why": "Luck alone would give different winners in different ponds. When the same version keeps winning, something is helping it."}
 
 # Selection, in one line: a trait that changes how many babies you get to have.
 func _lifespan_of(dish: int, color: int) -> float:
@@ -68,7 +72,7 @@ func _guesses() -> Array:
 				return [1 if k == w else 0, "Right dish: %s led%s." % [NAMES[w].to_lower(), ". Red is the smart guess here" if w == HELPED else ". Even with an advantage, red can be unlucky"]]},
 		{"ask": "Run it again. Which winner will repeat?",
 			"picks": [["coin", "The left one"], ["crown", "The right one"]],
-			"reply": func(k): return [1 if k == 1 else 0, "The [b]right[/b] one. A real advantage pushes the same way every time."]},
+			"reply": func(k): return [1 if k == 1 else 0, "The [b]right[/b] one. A real advantage pushes the same way nearly every time."]},
 	]
 
 func _narrate() -> void:
@@ -89,13 +93,12 @@ func _narrate() -> void:
 		say("Compare the two graphs. The left lines wander around. On the right, red has somewhere to go.")
 
 func _verdict() -> Dictionary:
-	runs += 1
 	for i in range(2):
 		if winner_of(i) >= 0:
-			wins[i][winner_of(i)] += 1
+			LabScore.add(["just_luck", "red_helped"][i], wins[i], winner_of(i))
 	var red := int(round(shares_in(RIGHT)[HELPED]))
 	var left := leader_of(0)
-	var words := "Same number of blobs, same crowding, same luck. The only difference was that red lived longer on the right.\n\nOn the left, red ended at %d%%, purely by accident. Next time that number could be anything." % int(round(shares_in(0)[HELPED]))
+	var words := "Same number of blobs, same crowding, same luck. The only difference was that red lived longer on the right.\n\nOn the left, red ended at %d%%, purely by accident. Next time that could go any way." % int(round(shares_in(0)[HELPED]))
 	if leader_of(RIGHT) == HELPED:
 		return {"title": "Red climbed to %d%% on the right!" % red, "picture": "crown", "words": words}
 	return {"title": "Red got unlucky!", "picture": LabUI.BLOB_PICS[leader_of(RIGHT)],
@@ -107,10 +110,21 @@ func _results() -> Array:
 	for i in range(2):
 		rows.append([dishes[i].title, str(wins[i][0]), str(wins[i][1]), str(wins[i][2])])
 	var box := LabUI.column(2)
-	box.add_child(LabUI.heading("Full wins so far (%d run%s)" % [runs, "" if runs == 1 else "s"], 17))
+	box.add_child(LabUI.heading("Who took over, all your runs", 17))
 	box.add_child(LabUI.table(["dish", "red", "green", "blue"], rows, 15))
+	box.add_child(LabScore.buttons(self, _quick, _wipe, true))
 	out.append(box)
 	return out
+
+func _quick() -> void:
+	QuickRuns.open(self, [[dishes[0].title, [6, 6, 6], 24, []], [dishes[1].title, [6, 6, 6], 24, [EDGE, 1.0, 1.0]]], lifespan, [],
+		func(r, c): LabScore.add(["just_luck", "red_helped"][r], wins[r], c)).closed.connect(refresh_end)
+
+func _wipe() -> void:
+	for i in range(2):
+		wins[i] = [0, 0, 0]
+		Seen.keep("score", ["just_luck", "red_helped"][i], wins[i])
+	refresh_end()
 
 func _facts() -> Array:
 	return [["blob", "%d%%" % int(round(shares_in(0)[HELPED])), "red at the end, left dish"], ["heart", "%d%%" % int(round(shares_in(1)[HELPED])), "red at the end, right dish"],

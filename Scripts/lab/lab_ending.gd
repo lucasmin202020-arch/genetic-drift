@@ -5,14 +5,25 @@ extends CanvasLayer
 #  LAB ENDING
 #  What a run ended with. The title is the result itself. Under it: start and
 #  end side by side, little facts from this very run, how the guesses went, and
-#  the one line to take away.
+#  the one line to take away. Then on to the next lab, with one quick question
+#  on the way (lab_check.gd).
+#
+#  A run with a lot to say makes a tall page, so the page gets tighter, and in
+#  the end a little smaller, until it fits the window.
 # ===========================================================================
 
 var lab: DriftLab
 var outcome: Dictionary
+var fresh := true                 # false when the same page is only shown again
+var _sheet: PanelContainer
+var _page: VBoxContainer
+var _title: Label
+var _star: LearnSprite
+var _tight := 0
 
-static func make(owner_lab: DriftLab, result: Dictionary) -> LabEnding:
+static func make(owner_lab: DriftLab, result: Dictionary, is_new: bool = true) -> LabEnding:
 	var e := LabEnding.new()
+	e.fresh = is_new
 	e.lab = owner_lab
 	e.outcome = result
 	e.layer = 20
@@ -56,6 +67,10 @@ func _ready() -> void:
 	title.add_theme_constant_override("line_spacing", -10)
 	head.add_child(title)
 	page.add_child(head)
+	_sheet = sheet
+	_page = page
+	_title = title
+	_star = star
 
 	var halves := LabUI.row(34)
 	page.add_child(halves)
@@ -86,21 +101,66 @@ func _ready() -> void:
 	var list := LabUI.icon_button("back", lab._exit_name(), "Back to %s" % lab._exit_name(), 17, 54)
 	list.pressed.connect(lab.leave)
 	foot.add_child(list)
-	var again := Look.button("Run it again", Vector2(170, 54), 19, true)
+	var again := LabUI.icon_button("again", "Run it again", "Same lab, new luck", 17, 54)
 	again.pressed.connect(lab.run_again)
-	LabUI.boing(again)
 	foot.add_child(again)
+	var next := Course.after(lab.scene_file_path)
+	if next.is_empty():
+		again.grab_focus.call_deferred()
+	else:
+		var on := Look.button(next["words"], Vector2(150, 54), 19, true)
+		on.tooltip_text = next["long"]
+		on.pressed.connect(_move_on.bind(next))
+		LabUI.boing(on)
+		foot.add_child(on)
+		on.grab_focus.call_deferred()
 	page.add_child(foot)
-	again.grab_focus.call_deferred()
+	_page.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
+	get_viewport().size_changed.connect(_fit)
+	_fit.call_deferred()
+	if not fresh:
+		return
 
 	# --- arrive with a bounce ---
 	Look.play_in(self, [head, left, right, facts, foot])
-	sheet.scale = Vector2.ONE * 0.92
-	sheet.resized.connect(func(): sheet.pivot_offset = sheet.size * 0.5)
-	create_tween().set_ignore_time_scale(true).tween_property(sheet, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	middle.scale = Vector2.ONE * 0.92
+	middle.pivot_offset = middle.size * 0.5
+	create_tween().set_ignore_time_scale(true).tween_property(middle, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	get_tree().create_timer(0.35, true, false, true).timeout.connect(func():
 		star.poke()
 		star.perform())
+
+const ROOM := 16.0                # left free above and below the page
+
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	var most: float = get_viewport().get_visible_rect().size.y - ROOM
+	var need: float = _sheet.get_combined_minimum_size().y
+	if need > most and _tight == 0:
+		_tight = 1
+		_star.custom_minimum_size = Vector2(70, 70)
+		_title.add_theme_font_size_override("font_size", 38)
+		_page.add_theme_constant_override("separation", 7)
+		var s: StyleBoxFlat = _sheet.get_theme_stylebox("panel")
+		s.content_margin_top = 8
+		s.content_margin_bottom = 12
+		_fit.call_deferred()
+		return
+	_sheet.reset_size()
+	_sheet.pivot_offset = _sheet.size * 0.5
+	_sheet.scale = Vector2.ONE * minf(1.0, most / maxf(need, 1.0))
+
+func _move_on(next: Dictionary) -> void:
+	var leave := func():
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		get_tree().change_scene_to_file(next["scene"])
+	var ask := lab._check()
+	if ask.is_empty():
+		leave.call()
+	else:
+		LabCheck.open(lab, ask, next["long"], leave)
 
 func _fact(f: Array) -> Control:
 	var plate := PanelContainer.new()

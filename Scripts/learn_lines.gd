@@ -22,7 +22,7 @@ var runs: Array = []
 var plot := Rect2()
 var part := 0.0                         # how much is drawn, 0 to 1
 var _near := -1
-var _riders := {"blob-b1": load(LearnKit.ART_DIR + "blob-b1.webp"), "blob-r1": load(LearnKit.ART_DIR + "blob-r1.webp")}
+var _riders := {"blob-b1": LearnKit.art("blob-b1"), "blob-r1": LearnKit.art("blob-r1")}
 var _at := 0                            # the step under the mouse
 
 static func _data() -> Dictionary:

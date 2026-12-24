@@ -37,6 +37,10 @@ func _title() -> String: return "Habitat Split"
 func _question() -> String: return "What happens to a group that gets cut in two?"
 func _takeaway() -> String: return "One group, two sides, [b]two different futures[/b]."
 func _start_picture() -> String: return "gate-shut"
+func _check() -> Dictionary:
+	return {"ask": "A new highway cuts a forest in two. Which plan keeps the two groups of lizards alike?",
+		"picks": [["gate-open", "A tunnel under the road"], ["bricks", "A higher fence"], ["", "More food on both sides"]],
+		"right": 0, "why": "Lizards that cross and have babies carry their genes over. That gene flow undoes what drift does to each side."}
 
 func _build_dishes() -> void:
 	super._build_dishes()

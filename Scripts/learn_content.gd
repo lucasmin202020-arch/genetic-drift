@@ -388,17 +388,17 @@ static func _gate() -> Array:
 		K.heading("What's in the lab"),
 		K.trio([
 			["dish-mix", "Two dishes", "15 blobs in each, 5 of every color"],
-			["gate-shut", "A glass bridge", "Its gate is shut at first. Then it keeps opening and closing."],
+			["gate-shut", "A glass bridge", "Its gate is shut at first. Each time it opens, 7 blobs from each side visit the other"],
 		], 112),
 		K.heading("What you'll see"),
-		K.text("The graph shows how [b]different[/b] the two dishes are. While the gate is shut, the line climbs. When it opens and a few blobs cross, the line drops."),
+		K.text("The graph shows how [b]different[/b] the two dishes are. While the gate is shut, the line climbs. When it opens and visitors cross, the line usually falls toward the dashed line, where the dishes are as alike as one mixed group."),
 		K.chart_gate(),
 		K.note("The average of 600 pairs of groups. Your single run will be a lot bumpier than this."),
-		K.big("A few visitors are enough to [b]pull two groups back together[/b]."),
-		K.beside("magnifier", "[b]Watch for[/b] the first ten seconds after the gate opens. And if a color has died out on one side, see whether a visitor brings it back.", true, 118),
+		K.big("Visitors [b]pull two groups back together[/b]."),
+		K.beside("magnifier", "[b]Watch for[/b] the blobs with a yellow ring. They are the visitors, and chance picked them. If a color has died out on one side, see whether a visitor brings it back.", true, 118),
 		K.chat([
 			["blob-r2", "The gate opened, but nothing changed!"],
-			["blob-g2", "Did anyone cross? An open gate does nothing until a blob goes through and has babies."],
+			["blob-g2", "Chance picks the visitors, so sometimes they bring the same mix that was already there. Wait for the next opening."],
 		]),
 	]
 

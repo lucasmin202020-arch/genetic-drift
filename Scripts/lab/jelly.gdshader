@@ -8,6 +8,8 @@ render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_d
 #include "jelly_deform.gdshaderinc"
 uniform sampler2D skin : filter_linear_mipmap, repeat_disable;
 uniform sampler2D shine : filter_linear_mipmap, repeat_disable;
+uniform vec3 deep = vec3(1.0);      // the color-blind switch: multiply
+uniform vec4 pale = vec4(0.0);      // and wash toward a lighter color
 varying vec3 body;
 varying flat vec3 mood;       // brightness, grey, burnt
 
@@ -31,7 +33,8 @@ void fragment() {
 	vec3 n = normalize(NORMAL);
 	n.xy += 0.055 * vec2(sin(body.x * 7.0 + body.y * 5.0), sin(body.y * 8.0 - body.z * 6.0));
 	n = normalize(n);
-	vec3 c = texture(skin, UV).rgb * mood.x;
+	vec3 c = texture(skin, UV).rgb * mood.x * deep;
+	c = mix(c, pale.rgb * (0.30 + 0.95 * dot(c, vec3(0.3, 0.59, 0.11))), pale.a);
 	float edge = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
 	c += c * edge * 0.55;
 	vec3 s = texture(shine, n.xy * vec2(0.47, -0.47) + 0.5).rgb;

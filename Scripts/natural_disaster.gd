@@ -2,13 +2,16 @@ extends DriftEvent
 
 # EVENT 3: NATURAL DISASTER
 # A meteor falls exactly where you aim and kills whoever stands there, whatever
-# their color. Families stand close together, so it still takes some colors
-# harder than others. Time stands still while the meteor falls: the blobs you
+# their color. Families live close together here: every blob has a home, the
+# place where it was born, and doesn't stray far from it. So colors come in
+# clumps, and a meteor takes some colors harder than others. Time stands still while the meteor falls: the blobs you
 # aimed at are the blobs it hits.
 
 const POP := 24
 const REACH := [90.0, 134.0, 181.0]          # same share of the dish as always
 const SIZES := ["Small", "Medium", "Large"]
+const FAMILY := 4                             # the dish starts with 6 families of 4
+const STRAY := [170.0, 78.0]                  # how far from home, in an empty and in a full dish
 
 var size_index := 1
 var aiming := false
@@ -28,6 +31,10 @@ func _title() -> String: return "Natural Disaster"
 func _question() -> String: return "Can something that ignores color still wipe out a color?"
 func _takeaway() -> String: return "A disaster kills by [b]place[/b], not by color, and the mix still changes."
 func _start_picture() -> String: return "meteor"
+func _check() -> Dictionary:
+	return {"ask": "Lava covers one side of a hill, where most of the white flowers grew. Why are there fewer white flowers now?",
+		"picks": [["crown", "White flowers were weaker"], ["meteor", "They stood in the wrong place"], ["", "Lava looks for white"]],
+		"right": 1, "why": "The lava hit a place, not a color. White was unlucky, so this is drift and not selection."}
 
 func _build_dishes() -> void:
 	super._build_dishes()
@@ -35,10 +42,39 @@ func _build_dishes() -> void:
 	_aim.event = self
 	add_child(_aim)
 
+# ---------------------------------------------------------------------------
+#  HOMES
+#  The same for every blob, whatever its color.
+# ---------------------------------------------------------------------------
+func _fill_dish(i: int) -> void:
+	var d: LabDish = dishes[i]
+	var spots := d.spots(POP, 214.0 * adult_scale + 6.0)
+	spots.sort_custom(func(a, b): return (a - d.center).angle() < (b - d.center).angle())
+	var families: Array = [0, 0, 1, 1, 2, 2]
+	families.shuffle()
+	for k in range(POP):                      # neighbors in the ring are one family
+		add_blob(i, families[k / FAMILY], spots[k])
+
+func add_blob(dish: int, color: int, at: Vector2, shape: int = 0, eyes: int = 1) -> CharacterBody2D:
+	var b := super.add_blob(dish, color, at, shape, eyes)
+	b.set_meta("home", at)
+	return b
+
+# Whoever strays too far turns back. With plenty of empty space they roam
+# farther, so the last few survivors still find each other.
+func _stay_near_home() -> void:
+	var alive := _alive()
+	var far: float = lerpf(STRAY[0], STRAY[1], clampf(float(alive.size()) / float(POP), 0.0, 1.0))
+	var flat := Vector2(1.0, sin(LabView.TILT))
+	for b in alive:
+		var back: Vector2 = (b.get_meta("home") - b.global_position) / flat
+		if back.length() > far and b.direction.dot(back) < 0.0:
+			b.direction = back.normalized().rotated(randf_range(-0.9, 0.9))
+
 func _start_page() -> Array:
 	return [
 		LearnKit.trio([
-			["dish-mix", "24 blobs", "Babies are born next to their parents, so colors clump."],
+			["dish-mix", "24 blobs", "Babies stay close to where they were born, so families live side by side."],
 			["meteor", "One meteor", "You aim it. It can't see color."],
 			["blob-b3", "Refill", "The survivors breed back to 24."],
 		], 96),
@@ -49,7 +85,7 @@ func _guesses() -> Array:
 	return [
 		{"ask": "Are the colors spread evenly in the dish?",
 			"picks": [["", "Evenly"], ["", "In clumps"]],
-			"reply": func(k): return [1 if k == 1 else 0, "In clumps, because babies start life right next to their parents."]},
+			"reply": func(k): return [1 if k == 1 else 0, "In clumps. Young ones stay near the place they were born, so relatives live side by side."]},
 		{"ask": "A meteor kills 9 blobs. Is that 3 of each color?",
 			"picks": [["", "Yes, about"], ["", "Often not"]],
 			"reply": func(k):
@@ -104,6 +140,8 @@ func in_reach(p: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if simulation_running and not ended and not held:
+		_stay_near_home()
 	if aiming and not held:
 		var m := get_global_mouse_position()
 		if touch_area().has_point(m):
@@ -215,7 +253,7 @@ func _how() -> Array:
 	return [
 		LearnKit.heading("How it works"),
 		LearnKit.trio([
-			["dish-mix", "24 blobs", "8 of each color. Families end up standing together."],
+			["dish-mix", "24 blobs", "6 families of 4. Nobody strays far from where they were born."],
 			["meteor", "Aim and click", "Click to drop it, right-click to cancel. Everyone in the target dies."],
 			["blob-b3", "The refill", "Survivors breed back, then you can aim again."],
 		], 96),

@@ -25,6 +25,10 @@ func _title() -> String: return "One Blob Down"
 func _question() -> String: return "How small can a step be and still change everything?"
 func _takeaway() -> String: return "One random death changes almost nothing. [b]Hundreds of them[/b] wipe out whole colors."
 func _start_picture() -> String: return "puddle-r"
+func _check() -> Dictionary:
+	return {"ask": "One random death hardly changes a group. How can drift still wipe out a whole version?",
+		"picks": [["", "It can't"], ["puddle-r", "Many small steps add up"], ["crown", "The weak version dies faster"]],
+		"right": 1, "why": "Each step is tiny and has no direction. But they pile up, and zero is a door that only opens one way."}
 
 func _start_page() -> Array:
 	return [

@@ -11,7 +11,7 @@ extends RefCounted
 
 const ART := "res://Graphics/Lab/"
 const NAMES := ["Red", "Green", "Blue", "Gold"]
-const TINTS := [Color("ff5a58"), Color("58cf63"), Color("5596ff"), Color("ffc93c")]
+static var TINTS: Array = Sight.PLAIN.duplicate()      # see sight.gd
 const BLOB_PICS := ["blob-r1", "blob-g1", "blob-b1", "blob-y1"]
 const GROOVE := Color(0.0, 0.035, 0.11, 0.72)
 const MARKER_FONT := "res://Fonts/PermanentMarker.ttf"

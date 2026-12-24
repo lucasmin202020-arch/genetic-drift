@@ -6,10 +6,9 @@ extends DriftLab
 
 const WORLDS := 9
 
-# Kept for the whole visit.
-static var wins: Array = [0, 0, 0]
-static var unsettled := 0
-static var runs := 0
+# Kept in the browser, so it grows from visit to visit.
+var wins: Array = LabScore.recall("worlds")
+var runs: int = Seen.recall("score", "worlds_runs", 0)
 
 var _tapes: Array = []
 var _strips: Array = []
@@ -36,6 +35,10 @@ func _title() -> String: return "Parallel Worlds"
 func _question() -> String: return "Same start, same rules. Same ending?"
 func _takeaway() -> String: return "Groups that are kept apart [b]grow apart[/b], even with the same start."
 func _start_picture() -> String: return "dish-mix"
+func _check() -> Dictionary:
+	return {"ask": "Snails on two mountaintops look different, but the two places are the same. What could explain it?",
+		"picks": [["coin", "Drift, because they never mix"], ["crown", "It must be adaptation"], ["", "They can't be related"]],
+		"right": 0, "why": "Two groups that never meet each wander their own way. They can end up different even when neither place favors anything."}
 
 func _start_page() -> Array:
 	return [
@@ -179,7 +182,8 @@ func _verdict() -> Dictionary:
 	runs += 1
 	for c in range(3):
 		wins[c] += w[c]
-	unsettled += WORLDS - w[0] - w[1] - w[2]
+	Seen.keep("score", "worlds", wins)
+	Seen.keep("score", "worlds_runs", runs)
 	var kinds: int = w.filter(func(x): return x > 0).size()
 	var title: String = ["Nobody finished!", "All the same? What luck!", "Two different winners!", "Nine worlds, three winners!"][kinds]
 	return {"title": title, "picture": ["dish-mix", "dish-" + LabView.COLOR_KEYS[w.find(w.max())], "dish-mix", "dish-mix"][kinds],

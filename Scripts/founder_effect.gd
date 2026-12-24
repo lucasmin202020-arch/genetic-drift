@@ -30,6 +30,10 @@ func _title() -> String: return "Founder Effect"
 func _question() -> String: return "How can a new group lose variety when nobody dies?"
 func _takeaway() -> String: return "A new group only has what its [b]founders[/b] happened to bring."
 func _start_picture() -> String: return "boat"
+func _check() -> Dictionary:
+	return {"ask": "Three birds blow to an empty island. The mainland has 5 beak colors. How many can the island start with?",
+		"picks": [["", "All 5, for sure"], ["boat", "3 at most, if each bird has one color"], ["", "None"]],
+		"right": 1, "why": "The island only gets what its founders bring. Three birds with one color each can't carry five."}
 
 func _build_dishes() -> void:
 	super._build_dishes()

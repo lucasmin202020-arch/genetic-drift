@@ -29,6 +29,8 @@ const ACTS := {
 const JELLY := {"r": "ff6a66", "g": "6fe07a", "b": "6aa8ff", "y": "ffd257"}
 
 var breathes: bool = false
+var exact := false                 # keep this very shape, whatever the color-blind switch says
+var _tone := Color.WHITE
 var act: Array = ["", "", ""]
 var _clock: float = 0.0
 var _boing: float = 0.0
@@ -37,7 +39,7 @@ var _move: float = 1.0              # 0 to 1 through the current move
 var _light: float = 0.0
 var _home := Vector2.INF
 
-static func make(picture: String, side: float) -> LearnSprite:
+static func make(picture: String, side: float, exactly: bool = false) -> LearnSprite:
 	var s := LearnSprite.new()
 	s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	s.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -46,11 +48,14 @@ static func make(picture: String, side: float) -> LearnSprite:
 	s.mouse_filter = Control.MOUSE_FILTER_PASS      # keep the wheel scrolling the page
 	s.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	s._clock = randf() * TAU
+	s.exact = exactly
 	s.show_picture(picture)
 	return s
 
 func show_picture(picture: String) -> void:
-	texture = load(LearnKit.ART_DIR + picture + ".webp")
+	texture = load(LearnKit.ART_DIR + picture + ".webp") if exact else LearnKit.art(picture)
+	_tone = Sight.tone(picture)
+	self_modulate = _tone
 	breathes = picture.begins_with("blob") or picture.begins_with("star") or picture.begins_with("flower")
 	act = ACTS.get(picture, ["", "", ""])
 	if breathes:
@@ -89,7 +94,7 @@ func _process(delta: float) -> void:
 	if _light > 0.0:
 		_light = maxf(0.0, _light - delta / 1.6)
 		var l: float = smoothstep(0.0, 0.7, _light)
-		self_modulate = Color(1.0 + 0.55 * l, 1.0 + 0.42 * l, 1.0 + 0.12 * l)
+		self_modulate = _tone * Color(1.0 + 0.55 * l, 1.0 + 0.42 * l, 1.0 + 0.12 * l)
 	if _move < 1.0:
 		wide *= _run_move(delta)
 	scale = Vector2(wide, 1.0 + tall)

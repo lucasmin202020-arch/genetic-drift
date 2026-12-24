@@ -20,6 +20,10 @@ func _title() -> String: return "Bottleneck"
 func _question() -> String: return "If the numbers recover, does the variety recover too?"
 func _takeaway() -> String: return "After a crash the numbers come back. [b]Lost colors never do.[/b]"
 func _start_picture() -> String: return "snow"
+func _check() -> Dictionary:
+	return {"ask": "A disease killed most of a herd at random. Years later the herd is as big as before. What about its variety?",
+		"picks": [["dish-mix", "It's back too"], ["dish-b", "It's still low"], ["", "It's higher than ever"]],
+		"right": 1, "why": "Every new animal comes from the few that lived, so it can only have the versions they carried."}
 
 func _start_page() -> Array:
 	return [

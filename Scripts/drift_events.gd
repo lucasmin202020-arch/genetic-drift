@@ -95,7 +95,7 @@ func _refresh_buttons() -> void:
 	if fire_button == null:
 		return
 	var b := _button()
-	fire_button.icon = load(LearnKit.ART_DIR + str(b[0]) + ".webp")
+	fire_button.icon = LearnKit.art(str(b[0]))
 	fire_button.text = str(b[1])
 	fire_button.disabled = phase != READY or held
 	fire_button.modulate = Color(1, 1, 1, 0.8) if fire_button.disabled else Color.WHITE
@@ -234,11 +234,3 @@ func _facts() -> Array:
 # "2 red, 1 green and 0 blue"
 static func list_colors(n: Array) -> String:
 	return "%d red, %d green, %d blue" % [n[0], n[1], n[2]]
-
-# Names joined the way you'd say them: "Red", "Red and blue".
-static func names_of(idx: Array) -> String:
-	var out := ""
-	for i in range(idx.size()):
-		var n: String = LabUI.NAMES[idx[i]]
-		out += n if i == 0 else ((" and " if i == idx.size() - 1 else ", ") + n.to_lower())
-	return out

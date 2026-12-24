@@ -197,8 +197,16 @@ static func body_material(color: int, kind: int) -> ShaderMaterial:
 		var m := _shader("jelly")
 		m.set_shader_parameter("skin", load(ART + "skin-%s-%s.png" % [COLOR_KEYS[color], KIND_KEYS[kind]]))
 		m.set_shader_parameter("shine", load(ART + "shine.png"))
+		if Sight.on():
+			if color == 0:
+				m.set_shader_parameter("deep", Vector3(0.66, 0.50, 0.60))
+			elif color == 1:
+				m.set_shader_parameter("pale", Vector4(0.72, 1.06, 0.90, 0.72))
 		_mats[key] = m
 	return _mats[key]
+
+static func forget_materials() -> void:
+	_mats.clear()
 
 static func shade_material(color: int, kind: int) -> ShaderMaterial:
 	var key := "shade%d%d" % [color, kind]
@@ -212,7 +220,7 @@ static func shade_material(color: int, kind: int) -> ShaderMaterial:
 static func crown_material() -> ShaderMaterial:
 	if not _mats.has("crown"):
 		var m := _shader("shade")
-		m.set_shader_parameter("art", load(LearnKit.ART_DIR + "crown.webp"))
+		m.set_shader_parameter("art", LearnKit.art("crown"))
 		m.render_priority = 4
 		_mats["crown"] = m
 	return _mats["crown"]
