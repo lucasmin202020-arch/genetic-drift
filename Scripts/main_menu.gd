@@ -115,7 +115,7 @@ func _build_modes() -> void:
 
 	var title := Look.title("Choose a mode", 46)
 	_centred(col, title)
-	var sub := Look.label("New here? Start with Lessons. There are six, and they're short.", 17, Look.TEXT, 650)
+	var sub := Look.label("New here? Start with Lessons. There are ten, and they're short.", 17, Look.TEXT, 650)
 	_centred(col, sub)
 	_gap(col, 14)
 
@@ -124,8 +124,8 @@ func _build_modes() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(row)
 	var cards: Array = [
-		Look.picture_card("presets.webp", "Lessons", "Six guided lessons. Predict, run, then read what happened.", "L1 – L6  ·  Start here  →", CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
-		Look.picture_card("events.webp", "Drift Events", "Four experiments. Take a reading, fire the event, compare.", "4 events  ·  Hands-on  →", CARD_SIZE, _go.bind(EVENTS_MENU_SCENE)),
+		Look.picture_card("presets.webp", "Lessons", "Ten guided lessons. Predict, run, then read what happened.", "L1 – L10  ·  Start here  →", CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
+		Look.picture_card("events.webp", "Drift Events", "Six experiments. Take a reading, fire the event, compare.", "6 events  ·  Hands-on  →", CARD_SIZE, _go.bind(EVENTS_MENU_SCENE)),
 		Look.picture_card("sandbox.webp", "Sandbox", "Your own lab. Paint blobs, drop meteors, build walls, set the rules.", "Free play  ·  Goals  →", CARD_SIZE, _go.bind(PLAYGROUND_SCENE)),
 	]
 	for c in cards:

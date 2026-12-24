@@ -23,7 +23,7 @@ static var _plots: Dictionary = {}
 static func plot_box(chart: String) -> Rect2:
 	if _plots.is_empty():
 		_plots = (load(ART_DIR + "plot.json") as JSON).data
-	var p: Array = _plots[chart]
+	var p: Array = _plots[LearnLines.PLATES.get(chart, chart)]
 	return Rect2(p[0], p[1], p[2], p[3])
 
 # ---------------------------------------------------------------------------
@@ -386,6 +386,32 @@ static func chart_luck_or_edge() -> Control:
 	row.add_child(_half("drift5", "Drift: red has no edge", "Five runs, all sorts of endings", "", ""))
 	row.add_child(_half("sel5", "Selection: red has an edge", "Five runs, one ending", "", "Red won all five"))
 	return row
+
+static func chart_parents() -> Control:
+	var row := _row(16)
+	row.add_child(_half("every20", "All 20 have babies", "It takes a while", "", ""))
+	row.add_child(_half("crown3", "Only 3 of the 20 do", "Over in a few generations", "", ""))
+	return row
+
+static func chart_families() -> Control:
+	var p := LearnPicture.make("families", true)
+	for n in [8, 4, 0]:
+		p.words(str(n), p.on_chart(0.0, n / 8.0) - Vector2(0.012, 0), 15, SOFT, 1.0)
+	p.words("time  →", Vector2(0.066, 0.94), 15, SOFT, 0.0)
+	p.words("4 minutes", p.on_chart(1.0, 0.0) + Vector2(0, 0.07), 15, SOFT, 1.0)
+	p.words("Half the families are gone\nafter half a minute", p.on_chart(0.17, 0.70), 17, Look.WHITE, 0.0, true)
+	p.words("The last two hang on for a long time", p.on_chart(0.62, 0.38), 17, Look.WHITE, 0.5, true)
+	return _titled("How many of the 8 families are left", p)
+
+static func chart_hidden() -> Control:
+	var p := LearnPicture.make("hidden", true)
+	_percents(p)
+	p.words("2 minutes  →", Vector2(0.066, 0.94), 15, SOFT, 0.0)
+	p.words("Genes that are blue", p.on_chart(0.20, 0.60), 17, Color("8fe3ff"), 0.5, true)
+	p.words("Blobs that look blue", p.on_chart(0.46, 0.11), 17, Color("9cc6ff"), 0.5, true)
+	p.pin(LearnSprite.make("blob-b1", 58), p.on_chart(0.955, 0.10), 0.5, true)
+	p.pin(LearnSprite.make("peek-rb", 58), p.on_chart(0.955, 0.52), 0.5, true)
+	return _titled("Blue in one dish of 12 blobs", p)
 
 static func chart_gate() -> Control:
 	var p := LearnPicture.make("flow", true)

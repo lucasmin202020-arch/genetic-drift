@@ -25,6 +25,11 @@ const ACTS := {
 	"gate-open": ["", "spark", "ffd873"], "gate-shut": ["shake", "dust", "cfe3ff"],
 	"cheetah": ["dash", "dash", "ffffff"], "snail": ["", "ring", "bfe6ff"],
 	"seal": ["hop", "drop", "9bdcff"], "lizard": ["dash", "dust", "e8c9a8"],
+	"bull": ["shake", "dust", "e8c9a8"], "tiger": ["dash", "dust", "ffffff"],
+	"fly": ["hop", "dash", "ffffff"], "tree": ["sway", "drop", "7fe08a"],
+	"detective": ["sway", "spark", "d8f2ff"], "xray": ["", "glow", "8fe3ff"],
+	"bead-r": ["hop", "spark", "ff9a90"], "bead-b": ["hop", "spark", "9cc6ff"],
+	"peek-rr": ["", "drop", "ff6a66"], "peek-rb": ["", "drop", "ff6a66"], "peek-bb": ["", "drop", "6aa8ff"],
 }
 const JELLY := {"r": "ff6a66", "g": "6fe07a", "b": "6aa8ff", "y": "ffd257"}
 

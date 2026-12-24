@@ -276,3 +276,54 @@ func _results() -> Array:
 func _facts() -> Array:
 	return [["clock", LabUI.clock(sim_time), "run time"], ["egg", str(births), "babies born"],
 		["ghost", "%ds" % int(longest_gone), "longest time with no blue blob in sight"], ["heart", str(comebacks), "time blue came back" if comebacks == 1 else "times blue came back"]]
+
+func _check() -> Dictionary:
+	return {"ask": "Two red blobs have a blue baby. What do you know for sure?",
+		"picks": [["peek-rr", "Neither had a blue gene"], ["peek-rb", "Both hid a blue gene"], ["peek-rb", "Only one hid a blue gene"]], "right": 1,
+		"why": "A blue baby needs two blue genes, one from each parent. So both red parents had to be hiding one."}
+
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the genes work"),
+		LearnKit.trio([
+			["peek-rr", "Two red", "Looks red."],
+			["peek-rb", "One of each", "Looks red and hides a blue gene."],
+			["peek-bb", "Two blue", "Looks blue."],
+		], 100),
+		LearnKit.rich("Every baby gets one gene from each parent, and a coin flip picks which one. The dish holds 12 blobs with 24 genes, and 5 of those are blue.", 19),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Make babies by hand and find the red blob with a secret.\n[b]2.[/b]  Watch the dish with the X-ray [b]off[/b]. When blue disappears, guess whether it's really gone.\n[b]3.[/b]  Switch the X-ray [b]on[/b] and check. Then wait and see if blue comes back.", 19),
+		_practice_button(),
+	]
+
+func _practice_button() -> Control:
+	var b := LabUI.icon_button("egg", "Make babies by hand again", "Opens the four small jobs", 16, 46)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func():
+		for o in get_tree().get_nodes_in_group("lab_overlay"):
+			o.queue_free()
+		get_tree().paused = false
+		clear_blobs()
+		open_bench())
+	return b
+
+func _why() -> Array:
+	return [
+		LearnKit.rich("Most animals and plants carry [b]two[/b] copies of each gene, one from each parent. If the copies differ, one of them can cover up the other. The one that shows is called [b]dominant[/b]. The one that hides is [b]recessive[/b]. Here red is dominant and blue is recessive.", 19),
+		LearnKit.trio([
+			["peek-rb", "A carrier", "Looks red, but can pass on blue."],
+			["coin", "Two coin flips", "One for each parent."],
+			["peek-bb", "1 in 4", "How often two carriers have a blue baby."],
+		], 100),
+		LearnKit.chart_hidden(),
+		LearnKit.note("One example dish. Nobody looks blue for over half a minute, but the blue genes never left."),
+		LearnKit.big("Drift works on [b]every gene copy[/b], whether you can see it or not."),
+		LearnKit.rich("\"Dominant\" doesn't mean stronger, better or more common. It only means that one copy is enough to show. Red genes don't push blue ones out. Here, both are passed on by the same coin flip.", 19),
+		LearnKit.beside("tiger", "White tigers are a real example. An orange tiger can carry the white gene without showing it, and two carriers can have a white cub. The last known wild white tiger was shot in 1958, but wild orange tigers may still carry the gene.", true, 150),
+		LearnKit.rich("Real traits are usually messier than this. Human eye color, for example, depends on many genes, so two blue-eyed parents can have a brown-eyed child.", 19),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["UCLA: the genetics of the white tiger", "https://socgen.ucla.edu/2013/05/29/genetics-of-the-white-tiger/"],
+			["Myths of human genetics", "https://geneticmyths.com/mythintro.html"],
+		]),
+	]

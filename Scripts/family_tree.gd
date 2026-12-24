@@ -523,3 +523,38 @@ func finish(outcome: Dictionary) -> void:
 func run_again() -> void:
 	hold(false)
 	super.run_again()
+
+func _check() -> Dictionary:
+	return {"ask": "All the blobs got their color from founder 3. What were the other founders?",
+		"picks": [["blob-r1", "Weaker than founder 3"], ["coin", "Less lucky, for this gene"], ["question", "Never really there"]], "right": 1,
+		"why": "Every founder had the same chance. Their lines ended when, by luck, nobody copied their color. They may still be ancestors through other genes."}
+
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the dish works"),
+		LearnKit.trio([
+			["blob-r1@60 blob-g1@60 blob-y1@60", "8 founders", "Two of each color. Every founder has its own number."],
+			["coin", "One color parent", "A baby copies its color and its number from one random parent."],
+			["tree", "The tree", "Every blob that ever lived is written down."],
+		], 92),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Watch the family numbers. Some will disappear.\n[b]2.[/b]  When time stops, pick a blob and trace its color back, parent by parent. Then pick a second one and find where they [b]meet[/b].\n[b]3.[/b]  Rewind everybody at once. If more than one family is left, keep going until there's only one.", 19),
+	]
+
+func _why() -> Array:
+	return [
+		LearnKit.rich("Drift looks messy when you watch it forward. Backward, it's simple. Every blob got its color from one parent, so each color has a single line going back in time.", 19),
+		LearnKit.rich("Now and then, two of those lines lead to the same parent. They [b]join[/b], and from there back they're one line. Lines can join, but going back they never split. So sooner or later only one is left.", 19),
+		LearnKit.chart_families(),
+		LearnKit.note("The average of 400 dishes with 8 founders. Your own run will drop in steps."),
+		LearnKit.big("Families vanish quickly at first. The [b]last two[/b] take about half of the whole wait."),
+		LearnKit.rich("Biologists call this the [b]coalescent[/b]. \"Coalesce\" means to come together. They use it to work out from living animals how big a group was long ago: in a small group the lines join quickly, in a big one they take ages.", 19),
+		LearnKit.heading("One gene isn't the whole family"),
+		LearnKit.rich("This tree follows one gene. You have two parents, four grandparents and eight great-grandparents, but each copy of a gene came to you along just one path. Another gene would draw another tree, with another founder at the bottom.", 19),
+		LearnKit.beside("magnifier", "A small piece of your DNA, the mitochondrial kind, comes only from mothers. Trace it back for everybody alive and all the lines meet in one woman in Africa. She's nicknamed [b]Mitochondrial Eve[/b]. She wasn't the first woman or the only one. Lots of others lived then, and we have genes from many of them. Her line is just the one that never broke.", true, 130),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["UConn: the coalescent", "https://darwin.eeb.uconn.edu/eeb348-notes/coalescent.html"],
+			["UC San Diego: who was Mitochondrial Eve?", "https://pages.ucsd.edu/~dkjordan/resources/clarifications/MitochondrialEve.html"],
+		]),
+	]
