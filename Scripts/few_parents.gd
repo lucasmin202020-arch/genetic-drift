@@ -217,7 +217,7 @@ func _narrate() -> void:
 # ---------------------------------------------------------------------------
 func _verdict() -> Dictionary:
 	var f := _first_loser()
-	var words := "Both dishes held 21 blobs the whole time. On the left, [b]%d[/b] different blobs became parents. On the right, only [b]%d[/b] did.\n\nEvery baby is a copy of a parent, so fewer parents means bigger lucky swings." % [had_kids[0].size(), had_kids[1].size()]
+	var words := "Both dishes stayed just as crowded. On the left, [b]%d[/b] different blobs became parents. On the right, only [b]%d[/b] did.\n\nEvery baby is a copy of a parent, so fewer parents means bigger lucky swings." % [had_kids[0].size(), had_kids[1].size()]
 	if f == FEW:
 		return {"title": "Fewer parents, faster drift!", "picture": "crown", "words": words}
 	if f < 0:
@@ -228,3 +228,38 @@ func _verdict() -> Dictionary:
 func _facts() -> Array:
 	return [["blob", str(had_kids[0].size()), "blobs became parents on the left"], ["heart", str(had_kids[1].size()), "became parents on the right"],
 		["chart", "%d%%" % int(round(drift_of(0))), "how far the left mix moved"], ["chart", "%d%%" % int(round(drift_of(1))), "how far the right mix moved"]]
+
+func _check() -> Dictionary:
+	return {"ask": "A herd has 100 seals, but one male fathers almost every pup. How does it drift?",
+		"picks": [["blob-g1", "Slowly, like 100 seals"], ["crown", "Fast, like a tiny herd"], ["", "It doesn't drift"]], "right": 1,
+		"why": "Only parents pass on genes. With one father, the herd drifts about as fast as a group of 4, however many seals lie on the beach."}
+
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the dishes work"),
+		LearnKit.trio([
+			["blob-r1@60 blob-g1@60 blob-b1@60", "Same crowd", "21 blobs in each dish, 7 of every color."],
+			["blob-g1", "Left: everybody", "Any two grown-ups can have babies."],
+			["crown", "Right: crowns only", "Only crowned blobs can. Luck decides who gets a crown."],
+		], 92),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Set the number of crowns to 3 and make your guesses.\n[b]2.[/b]  Watch both graphs. The dishes stay equally full, but one graph swings harder.\n[b]3.[/b]  Run it again with 10 crowns. Can you still tell the dishes apart?", 19),
+	]
+
+func _why() -> Array:
+	return [
+		LearnKit.rich("Small groups drift faster. But \"small\" doesn't mean how many are alive. It means how many get to be [b]parents[/b], because only parents pass on their genes.", 19),
+		LearnKit.chart_parents(),
+		LearnKit.note("Blue's share in ten example populations of 20 blobs. On the right, 3 random blobs are the parents of each new generation."),
+		LearnKit.big("Count the [b]parents[/b], not the crowd."),
+		LearnKit.rich("Scientists have a number for this. The [b]effective population size[/b] is the size of an ordinary group that would drift just as fast. A herd with 99 females and 1 father has 100 animals, but it drifts like a group of about [b]4[/b].", 19),
+		LearnKit.beside("seal", "On an elephant seal beach, one big male can father more than [b]90%[/b] of the pups born in a year. Hundreds of seals, but very few fathers.", true, 140),
+		LearnKit.beside("bull", "Nearly all Holstein bulls, the black and white dairy kind, go back to just [b]two[/b] bulls. There are more than 9 million of these cows in the US, but they have about as much variety as a herd of fewer than 50.", false, 140),
+		LearnKit.rich("Is that still drift? Farmers chose those two bulls for their milk genes, and that part is selection. But all the other genes the two bulls carried got copied along with them, and which ones those were was mostly luck.", 19),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Undark: why dairy cows are all related", "https://undark.org/2019/06/19/cows-holstein-diversity/"],
+			["Memorial University: elephant seals", "https://www.mun.ca/biology/scarr/Elephant_Seals_Ano_Nuevo.html"],
+			["UConn: drift and effective size", "https://darwin.eeb.uconn.edu/eeb348-notes/drift.html"],
+		]),
+	]

@@ -57,6 +57,10 @@ static func sections() -> Array:
 				_e("Lessons", "4  Parallel Worlds", _parallel),
 				_e("Lessons", "5  Gene Flow", _gate),
 				_e("Lessons", "6  Drift vs Selection", _luck_or_edge),
+				_e("Lessons", "7  Only a Few Parents", _few_parents),
+				_e("Lessons", "8  Family Tree", _family_tree),
+				_e("Lessons", "9  Hidden Genes", _hidden_genes),
+				_e("Lessons", "10  Drift Detective", _detective),
 				_e("Drift Events", "Bottleneck", _bottleneck),
 				_e("Drift Events", "Founder Effect", _founder),
 				_e("Drift Events", "Natural Disaster", _disaster),
@@ -89,7 +93,7 @@ static func _basic() -> Array:
 			["dish-b", "Small groups jump", "Fewer blobs means bigger swings."],
 			["crown", "It isn't selection", "Only selection cares which version works better."],
 		]),
-		K.text("In this lab, color never helps or hurts a blob. (Lesson 6 breaks that rule on purpose.) So when you see the colors change, you're watching drift."),
+		K.text("In this lab, color never helps or hurts a blob. (Lesson 6 breaks that rule on purpose, and one of the mysteries in Lesson 10 might too.) So when you see the colors change, you're watching drift."),
 		K.big("Every new generation is a [b]random sample[/b] of the last one. That's genetic drift."),
 	]
 
@@ -245,7 +249,7 @@ static func _blobs() -> Array:
 		K.all_kinds(),
 		K.note("3 colors × 3 shapes × 2 kinds of eyes = 18 kinds of blob. Click one!"),
 		K.big("None of it matters. No color, shape or eye count [b]lives longer or has more babies[/b].", "coin"),
-		K.text("That's on purpose. If looks don't matter, then every change you see comes from chance. (Lesson 6 is the one exception.)"),
+		K.text("That's on purpose. If looks don't matter, then every change you see comes from chance. (Lesson 6 is the big exception, and Lesson 10 may hide one too.)"),
 		K.beside("magnifier", "The lessons and Drift Events only keep track of [b]color[/b], because one thing is easier to follow than three. The Sandbox tracks all three, and each one drifts on its own.", false),
 	]
 
@@ -300,7 +304,7 @@ static func _speed() -> Array:
 static func _modes() -> Array:
 	return [
 		K.opener("The three modes", "Where should I start?", "gate-open", 140),
-		K.beside("bulb", "[b]Lessons.[/b] Start here! Six short lessons, in order. You guess first, then find out if you were right."),
+		K.beside("bulb", "[b]Lessons.[/b] Start here! Ten short lessons, in order. You guess first, then find out if you were right."),
 		K.beside("meteor", "[b]Drift Events.[/b] Six experiments. You check the numbers, set off the event yourself, then see what changed.", false),
 		K.beside("dropper", "[b]Sandbox.[/b] Your own lab. Add blobs, drop meteors, build fences and change the rules. There are six goals if you want a challenge."),
 		K.big("Lessons first, then Drift Events, then [b]go wild in the Sandbox[/b].", "trophy"),
@@ -420,6 +424,98 @@ static func _luck_or_edge() -> Array:
 		K.chat([
 			["blob-g2", "Red lives longer, so red always wins."],
 			["blob-r2", "I wish! It makes winning more likely, not certain. I can still be unlucky."],
+		]),
+	]
+
+static func _few_parents() -> Array:
+	return [
+		K.opener("Only a Few Parents", "Two crowds of the same size. Can one of them drift faster?", "crown", 120),
+		K.heading("What's in the lab"),
+		K.trio([
+			["blob-r1 blob-g1 blob-b1", "Left dish: everybody", "21 blobs, 7 of each color. Any two grown-ups can have babies."],
+			["crown", "Right dish: crowns only", "Also 21 blobs, but only the few with a crown can."],
+		], 84),
+		K.text("Luck hands out the crowns, and it never looks at color. When a crowned blob dies, its crown lands on another grown-up. You choose how many there are, from 3 to 10."),
+		K.heading("What you'll see"),
+		K.text("Both dishes stay just as full. But the right one swings much harder, because every baby is a copy of one of a handful of parents. It usually loses a color first."),
+		K.chart_parents(),
+		K.note("Blue's share in ten example populations of 20 blobs. On the right, 3 random blobs are the parents of each new generation."),
+		K.big("Drift counts [b]parents[/b], not blobs."),
+		K.text("Biologists call this the [b]effective population size[/b]: how big a group [b]acts[/b] when it drifts. A herd of 100 with a single father acts like a group of about 4."),
+		K.beside("magnifier", "[b]Watch for[/b] how many different parents each dish had. The results page counts them for you. Then try it with 10 crowns. The two dishes should look more alike.", true, 118),
+		K.chat([
+			["blob-g2", "There are 21 of us in both dishes, so we drift the same."],
+			["blob-r2", "Twenty-one alive, but only three of us have babies. Guess whose colors you'll see next."],
+		]),
+	]
+
+static func _family_tree() -> Array:
+	return [
+		K.opener("Family Tree", "Go back far enough. Who is everybody related to?", "tree", 150),
+		K.heading("What's in the lab"),
+		K.trio([
+			["blob-r1 blob-g1 blob-b1 blob-y1", "8 founders", "Two of each color, and each has its own family number."],
+			["coin", "One color parent", "A baby copies its color and number from one of its two parents."],
+		], 84),
+		K.heading("What you'll see"),
+		K.text("Family numbers disappear one after another. Then time stops and it's your turn. You pick a blob and trace its color back, parent by parent, all the way to a founder. Then you trace a second one until the two lines meet."),
+		K.chart_families(),
+		K.note("The average of 400 dishes with 8 founders. Your own run will drop in steps."),
+		K.big("Go back in time and the lines keep [b]joining[/b], until one founder is left."),
+		K.text("This is drift seen from the other side. Going forward, families are lost by luck. Going backward, everybody's lines meet. Biologists call that the [b]coalescent[/b], and they use it to work out how big groups were long ago."),
+		K.beside("magnifier", "[b]Watch for[/b] the last two families. Getting from eight down to two is quick, but the last two can hang on for as long as all the others together.", true, 118),
+		K.chat([
+			["blob-r2", "We all go back to founder 5. So founder 5 was the only blob alive!"],
+			["blob-b2", "There were eight. The others had kids too. Their colors just stopped being copied somewhere along the way."],
+		]),
+	]
+
+static func _hidden_genes() -> Array:
+	return [
+		K.opener("Hidden Genes", "A color disappears. Is it really gone?", "peek-rb", 140),
+		K.heading("What's in the lab"),
+		K.trio([
+			["peek-rr", "Two red genes", "Looks red."],
+			["peek-rb", "One of each", "Looks red too, but hides a blue gene."],
+			["peek-bb", "Two blue genes", "Looks blue."],
+		], 96),
+		K.text("In this lesson a blob carries [b]two[/b] color genes, one from each parent. In all the others it copies just one, to keep things simple. You start by making babies by hand. Then you watch a dish of 12."),
+		K.heading("What you'll see"),
+		K.text("There aren't many blue blobs, so they often disappear. The X-ray button shows whether blue genes are still hiding inside red blobs. If they are, two red parents can have a blue baby, and blue is back."),
+		K.chart_hidden(),
+		K.note("One example dish. Nobody looks blue for over half a minute, but the blue genes never left."),
+		K.big("What you see isn't everything a group [b]carries[/b]."),
+		K.text("The gene that shows is called [b]dominant[/b] and the one that hides is [b]recessive[/b]. That doesn't make red better or stronger. Both genes get passed on by the same coin flip, and drift moves them both around."),
+		K.beside("magnifier", "[b]Watch for[/b] the moment the last blue blob dies. Before you press X-ray, guess: is blue hiding, or gone for good?", true, 118),
+		K.chat([
+			["blob-r2", "No blue blobs left, so blue is extinct!"],
+			["peek-rb", "Look again. I'm red on the outside, but I've got a blue gene. My kids might show it."],
+		]),
+	]
+
+static func _detective() -> Array:
+	return [
+		K.opener("Drift Detective", "Something changed these dishes. Can you prove what it was?", "detective", 150),
+		K.heading("What's in the lab"),
+		K.trio([
+			["coin", "Luck", "Pure drift. Nobody gets help."],
+			["crown", "An advantage", "One color lives about twice as long."],
+			["boat", "Visitors", "New blobs keep coming in from outside."],
+		], 96),
+		K.text("Three cases, with six dishes each. All six start the same, and one of these causes is at work in all of them. The dishes are under lids. You lift them, collect clues, name the cause and pick your best proof."),
+		K.heading("What you'll see"),
+		K.text("One dish on its own tells you almost nothing, because all three causes can turn a dish mostly blue. The pattern only shows up when you compare several dishes."),
+		K.trio([
+			["dish-r dish-b dish-g", "Different winners", "Luck. Every dish went its own way."],
+			["dish-b dish-b dish-b", "Same winner", "An advantage. It pushes the same way every time."],
+			["dish-mix dish-mix dish-mix", "Still mixed", "Visitors. They bring lost colors back."],
+		], 62),
+		K.big("One dish is a story. [b]Many dishes are evidence.[/b]"),
+		K.text("If three colors are equally lucky, the same one wins all six dishes only about 1 time in 240. So it could still be luck, but you'd be brave to bet on it."),
+		K.beside("magnifier", "[b]Watch for[/b] the lifespan clue. The numbers are never exactly the same, even when it's all luck. A few tenths of a second mean nothing. Double means something.", true, 118),
+		K.chat([
+			["blob-b2", "Dish A is all blue. Blue must have an advantage. Case closed!"],
+			["detective", "Not so fast. Let's lift the other lids first."],
 		]),
 	]
 

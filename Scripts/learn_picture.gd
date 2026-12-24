@@ -31,7 +31,7 @@ static func make(picture: String, is_chart: bool) -> LearnPicture:
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	var has_lines := is_chart and LearnLines.has(picture)
-	p._full = p._layer(picture + "-empty" if has_lines else picture)
+	p._full = p._layer(LearnLines.PLATES.get(picture, picture) + "-empty" if has_lines else picture)
 	p.tall = float(p._full.texture.get_height()) / float(p._full.texture.get_width())
 	if is_chart:
 		p.data_box = LearnKit.plot_box(picture)

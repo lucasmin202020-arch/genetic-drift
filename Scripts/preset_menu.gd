@@ -2,7 +2,7 @@ extends CardListMenu
 
 # ===========================================================================
 #  LESSONS MENU (the "presets")
-#  The six guided lessons. The page itself is built by card_list_menu.gd.
+#  The ten guided lessons. The page itself is built by card_list_menu.gd.
 #
 #  The order IS the difficulty curve, so nobody has to be told a lesson is
 #  "advanced". Bottleneck and founder-effect style demos live in Drift Events:
@@ -48,9 +48,33 @@ const PRESETS := [
 		"art": "l6.webp",
 		"scene": "res://Scenes/DriftVsSelection.tscn",
 	},
+	{
+		"title": "Only a Few Parents",
+		"question": "Two crowds of the same size. Can one of them drift faster?",
+		"art": "l7.webp",
+		"scene": "res://Scenes/FewParents.tscn",
+	},
+	{
+		"title": "Family Tree",
+		"question": "Go back far enough. Who is everybody related to?",
+		"art": "l8.webp",
+		"scene": "res://Scenes/FamilyTree.tscn",
+	},
+	{
+		"title": "Hidden Genes",
+		"question": "A color disappears. Is it really gone?",
+		"art": "l9.webp",
+		"scene": "res://Scenes/HiddenGenes.tscn",
+	},
+	{
+		"title": "Drift Detective",
+		"question": "Three mystery cases. Can you prove what changed the colors?",
+		"art": "l10.webp",
+		"scene": "res://Scenes/DriftDetective.tscn",
+	},
 ]
 
 func _title() -> String: return "Lessons"
-func _subtitle() -> String: return "Six guided lessons, in order. Each one asks a question, runs on its own, then explains what happened."
+func _subtitle() -> String: return "Ten guided lessons, in order. Guess first, run the lab, then find out what happened and why."
 func _tag(number: int) -> String: return "Lesson %d" % number
 func _entries() -> Array: return PRESETS

@@ -3,12 +3,12 @@ extends DriftLab
 # LESSON 10: DRIFT DETECTIVE
 # Three mystery cases. Each one is six copies of the same dish, and something is
 # changing the colors in them: pure luck, a hidden advantage, or visitors
-# moving between the dishes. The player lifts the lids, collects clues, names
+# from outside. The player lifts the lids, collects clues, names
 # the cause and picks the clue that proves it.
 #
 # The causes are real, not acted out. "Luck" is the normal rules. "Advantage"
 # gives one random color a longer life (selection, as in Lesson 6). "Visitors"
-# swaps random blobs between dishes (gene flow). Life is faster here than in
+# brings in random blobs from outside (gene flow). Life is faster here than in
 # the other lessons, so that a case fits in under a minute.
 
 enum {LUCK, EDGE, MIXING}
@@ -18,21 +18,22 @@ const EACH := 3                          # blobs of each color per dish
 const CASE_TIME := 55.0
 const GROWN_AT := 4.0
 const EDGE_LIFE := 2.1                   # how much longer the favored color lives
-const SWAP_EVERY := 0.42                 # seconds between two swaps
+const VISIT_EVERY := 0.24                # seconds between two visitors
 const LIDS_NEEDED := 4                   # one dish proves nothing
 
 const CAUSES := ["Luck", "Advantage", "Visitors"]
 const CAUSE_PICS := ["coin", "crown", "boat"]
 const CLUES := [
-	"Different colors lead in different dishes",
+	"The dishes went different ways and lost different colors",
 	"The same color leads almost everywhere",
-	"The dishes stay alike and keep their colors",
+	"Most dishes still have all three colors",
 	"One dish is nearly all one color",
 ]
 
 var cases: Array = []                    # one dictionary per case
 var at_case := 0
 var leads: Array = [0, 0, 0]             # dishes led, over every set of copies in this case
+var lost := 0                            # dishes that lost a color, counted the same way
 var copies_done := 0
 var lives: Array = [[], [], []]          # how long each color lived, in this case
 var frozen := false
@@ -43,11 +44,13 @@ var _files: Array = []
 var _case_name: Label
 var _lead_texts: Array = []
 var _more: Button
+var _lost_text: Label
 var _life_box: Control
 var _visit_box: Control
 var _accuse: Array = []
 var _card: CanvasLayer
-var _swap_wait := 0.0
+var _visit_wait := 0.0
+var _seek_wait := 0.0
 var _flying: Dictionary = {}
 
 func _plan() -> void:
@@ -71,7 +74,7 @@ func _start_page() -> Array:
 		LearnKit.trio([
 			["coin", "Luck", "Pure drift. Nobody gets any help."],
 			["crown", "An advantage", "One color secretly lives longer."],
-			["boat", "Visitors", "Blobs move from dish to dish."],
+			["boat", "Visitors", "New blobs keep arriving from outside."],
 		], 100),
 		LearnKit.rich("Lift the lids, collect clues, then name the cause [b]and[/b] the clue that gives it away.", 18),
 	]
@@ -129,13 +132,13 @@ func _build_labels(root: Control) -> void:
 # Dark corners, as if one lamp hangs over the desk.
 func _night() -> Control:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	g.colors = PackedColorArray([Color(1.0, 0.82, 0.5, 0.07), Color(0.0, 0.02, 0.09, 0.12), Color(0.0, 0.01, 0.06, 0.78)])
+	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 0.82, 0.5, 0.07), Color(0.0, 0.02, 0.10, 0.34), Color(0.0, 0.01, 0.06, 0.90)])
 	var t := GradientTexture2D.new()
 	t.gradient = g
 	t.fill = GradientTexture2D.FILL_RADIAL
 	t.fill_from = Vector2(0.37, 0.42)
-	t.fill_to = Vector2(1.0, 0.95)
+	t.fill_to = Vector2(0.92, 0.86)
 	t.width = 256
 	t.height = 144
 	var r := TextureRect.new()
@@ -157,6 +160,8 @@ func _build_body() -> void:
 		_lead_texts.append(n)
 	line.tooltip_text = "How many open dishes each color leads"
 	panel.body.add_child(line)
+	_lost_text = Look.label("", 15, Look.WHITE, 800)
+	panel.body.add_child(_lost_text)
 	_more = LabUI.icon_button("again", "Six more copies", "Same mystery, fresh dishes. More copies make a clearer pattern.", 15, 40)
 	_more.pressed.connect(more_copies)
 	panel.body.add_child(_more)
@@ -168,7 +173,7 @@ func _build_body() -> void:
 	panel.section("What did it?")
 	var row := LabUI.row(6)
 	for k in range(3):
-		var b := LabUI.icon_button("target", CAUSES[k], ["Pure drift", "One color lives longer", "Blobs move between dishes"][k], 14, 78)
+		var b := LabUI.icon_button("target", CAUSES[k], ["Pure drift", "One color lives longer", "New blobs arrive from outside"][k], 14, 78)
 		b.icon = load(LearnKit.ART_DIR + CAUSE_PICS[k] + ".webp")
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -187,7 +192,7 @@ func _fresh_clues() -> void:
 	var a := LabUI.icon_button("heart", "Measure their lifespans", "How long did each color live, on average?", 15, 40)
 	a.pressed.connect(show_lives)
 	_life_box.add_child(a)
-	var b := LabUI.icon_button("blob", "Count the visitors", "Did any blob come from another dish?", 15, 40)
+	var b := LabUI.icon_button("blob", "Count the visitors", "Did any blob come from outside?", 15, 40)
 	b.pressed.connect(show_visitors)
 	_visit_box.add_child(b)
 
@@ -196,25 +201,20 @@ func show_lives() -> void:
 	for c in _life_box.get_children():
 		c.queue_free()
 	_life_box.add_child(Look.label("Average lifespan so far", 14, Look.DIM, 750))
+	var line := LabUI.row(4)
 	for c in range(3):
-		var line := LabUI.row(6)
-		line.add_child(LabUI.blob_picture(c, 22))
-		line.add_child(LabBar.make([TINTS[c]], 12))
-		var t := Look.label("", 14, Look.WHITE, 850)
-		t.custom_minimum_size.x = 64
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		line.add_child(t)
-		_life_box.add_child(line)
+		line.add_child(LabUI.blob_picture(c, 24))
+		line.add_child(Look.label("", 15, Look.WHITE, 850))
+		line.add_child(LabUI.spring())
+	_life_box.add_child(line)
 	_fill_lives()
 
 func _fill_lives() -> void:
-	if not case().get("lives", false) or _life_box.get_child_count() < 4:
+	if not case().get("lives", false) or _life_box.get_child_count() < 2:
 		return
 	for c in range(3):
-		var line := _life_box.get_child(_life_box.get_child_count() - 3 + c)
 		var v := mean_life(c)
-		line.get_child(1).show_shares([clampf(v / 34.0, 0.0, 1.0)])
-		line.get_child(2).text = "%.1f s" % v if v > 0.0 else "no deaths"
+		_life_box.get_child(-1).get_child(c * 3 + 1).text = "%.1f s" % v if v > 0.0 else "?"
 
 func mean_life(c: int) -> float:
 	return lives[c].reduce(func(a, b): return a + b, 0.0) / lives[c].size() if not lives[c].is_empty() else 0.0
@@ -258,6 +258,7 @@ func begin() -> void:
 func _set_case(i: int) -> void:
 	at_case = i
 	leads = [0, 0, 0]
+	lost = 0
 	copies_done = 0
 	lives = [[], [], []]
 	_case_name.text = "Case %d of 3" % (i + 1)
@@ -287,11 +288,13 @@ func _count_leads() -> void:
 	for i in range(COPIES):
 		if not alive_in(i).is_empty():
 			leads[leader_of(i)] += 1
+		if colors_left(i) < 3:
+			lost += 1
 
 func _on_new_run() -> void:
 	frozen = false
 	_flying.clear()
-	_swap_wait = 0.0
+	_visit_wait = 0.0
 
 func _fill_dish(i: int) -> void:
 	super._fill_dish(i)
@@ -310,6 +313,10 @@ func add_blob(dish: int, color: int, at: Vector2, shape: int = 0, eyes: int = 1)
 	return b
 
 func _on_gone(b) -> void:
+	_flying.erase(b)
+	if b.has_meta("left"):
+		blobs.erase(b)
+		return
 	if simulation_running and b.is_dying:
 		lives[b.color_trait].append(b.lifespan)
 	super._on_gone(b)
@@ -322,46 +329,63 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if not simulation_running or ended or held:
 		return
+	_seek_wait -= delta
+	if _seek_wait <= 0.0:
+		_seek_wait = 0.5
+		for i in range(COPIES):
+			var few := alive_in(i)
+			if few.size() <= 5:                  # so a dish doesn't die out before it can tell its story
+				seek_partners(few.filter(func(b): return not _flying.has(b)))
 	if case()["cause"] == MIXING and sim_time > 1.0:
-		_swap_wait -= delta
-		if _swap_wait <= 0.0:
-			_swap_wait = SWAP_EVERY
-			_swap()
+		_visit_wait -= delta
+		if _visit_wait <= 0.0:
+			_visit_wait = VISIT_EVERY
+			_visit()
 
-# Gene flow: two random blobs from two random dishes trade places.
-func _swap() -> void:
-	var order := range(COPIES)
-	order.shuffle()
-	var pair: Array = []
-	for i in order.slice(0, 2):
-		var list := alive_in(i).filter(func(b): return not b.is_being_born and not _flying.has(b))
-		if list.is_empty():
+# Gene flow: a blob from a big, evenly mixed crowd outside takes the place of a
+# random blob in a random dish.
+func _visit() -> void:
+	var i := randi() % COPIES
+	var home := alive_in(i).filter(func(b): return not b.is_being_born and not _flying.has(b))
+	var spot: Vector2 = dishes[i].random_point(30.0)
+	if alive_in(i).size() >= dishes[i].cap:
+		if home.is_empty():
 			return
-		pair.append(list.pick_random())
-	var spots := [pair[1].global_position, pair[0].global_position]
-	var homes := [pair[1].dish, pair[0].dish]
-	for k in range(2):
-		_move_to(pair[k], homes[k], spots[k])
-	case()["visits"] += 2
+		var old = home.pick_random()
+		spot = old.global_position
+		old.set_meta("left", true)
+		old.dish = -1
+		if _lids.is_open(i):
+			_hop(old, _outside(spot), func(): old.queue_free())
+		else:
+			old.queue_free()
+	var b := add_blob(i, randi() % 3, spot)
+	b.age = b.lifespan * randf_range(0.3, 0.6)
+	b.is_being_born = false
+	b.scale = Vector2.ONE * adult_scale
+	b.get_node("CollisionShape2D").scale = Vector2.ONE
+	case()["visits"] += 1
+	if _lids.is_open(i):
+		b.global_position = _outside(spot)
+		_hop(b, spot, func():
+			FxBits.burst(self, spot, "ring", Color("bfe6ff"), 30.0, true)
+			b.set_physics_process(simulation_running and not held))
 
-func _move_to(b, home: int, spot: Vector2) -> void:
-	var seen: bool = _lids.is_open(b.dish) and _lids.is_open(home)
-	var from: Vector2 = b.global_position
-	b.dish = home
-	if not seen:
-		b.global_position = spot
-		return
+func _outside(p: Vector2) -> Vector2:
+	return Vector2(p.x + randf_range(-60, 60), -60.0 if p.y < 290.0 else 710.0)
+
+func _hop(b, spot: Vector2, then: Callable) -> void:
 	_flying[b] = true
 	b.set_physics_process(false)
-	var tw := b.create_tween()
+	var from: Vector2 = b.global_position
+	var tw: Tween = b.create_tween()
 	tw.tween_method(func(t: float):
-		b.global_position = from.lerp(spot, t) - Vector2(0, sin(t * PI) * 62.0), 0.0, 1.0, 0.75).set_trans(Tween.TRANS_SINE)
+		b.global_position = from.lerp(spot, t) - Vector2(0, sin(t * PI) * 30.0), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
 		_flying.erase(b)
-		b.set_physics_process(simulation_running and not held)
-		FxBits.burst(self, spot, "ring", Color("bfe6ff"), 30.0, true)
 		if b.view:
-			b.view.pop(1.0))
+			b.view.pop(1.0)
+		then.call())
 
 func _on_lifted(_i: int) -> void:
 	var n := _lids.open_count()
@@ -396,6 +420,7 @@ func update_tracker() -> void:
 	if cases.is_empty():
 		return
 	var now := leads.duplicate()
+	var gone := lost
 	for i in range(COPIES):
 		var on: bool = _lids.is_open(i)
 		_strips[i].modulate.a = 1.0 if on else 0.0
@@ -404,8 +429,11 @@ func update_tracker() -> void:
 			_strips[i].show_counts(n)
 			if n.count(n.max()) == 1:
 				now[leader_of(i)] += 1
+		if on and n.has(0):
+			gone += 1
 	for c in range(3):
 		_lead_texts[c].text = str(now[c])
+	_lost_text.text = "Dishes that lost a color: %d of %d" % [gone, copies_done + _lids.open_count()]
 	_fill_lives()
 	_fill_visitors()
 
@@ -510,6 +538,7 @@ func prove(clue: int) -> void:
 func update_tracker_done() -> void:
 	for x in range(3):
 		_lead_texts[x].text = str(leads[x])
+	_lost_text.text = "Dishes that lost a color: %d of %d" % [lost, copies_done]
 
 func _answer_card(c: Dictionary) -> Control:
 	var right: bool = c["said"] == c["cause"]
@@ -544,13 +573,15 @@ func _answer_card(c: Dictionary) -> Control:
 
 func _explain(c: Dictionary) -> String:
 	var n: int = leads[0] + leads[1] + leads[2]
-	var tally := "red led %d, green %d and blue %d" % leads
+	var missing := lost
+	var n_dishes := copies_done
+	var tally := "Red led %d, green %d and blue %d" % leads
 	match int(c["cause"]):
 		LUCK:
-			return "Out of %d dishes, %s. Nobody was helped, so every dish wandered off in its own direction. An advantage would push them all the [b]same[/b] way." % [n, tally]
+			return "%s, and [b]%d of %d[/b] dishes lost a color for good. Nobody was helped, so every dish wandered off its own way. An advantage would push them all the [b]same[/b] way." % [tally, missing, n_dishes]
 		EDGE:
 			return "%s led [b]%d of %d[/b] dishes. It lived about twice as long, so it had time for more babies. That's [b]natural selection[/b], and it pushes every dish the same way." % [NAMES[c["star"]], leads[c["star"]], n]
-	return "Blobs moved between the dishes [b]%d times[/b]. That's [b]gene flow[/b]. It keeps topping up colors a dish is about to lose, so the dishes stay alike instead of drifting apart." % c["visits"]
+	return "[b]%d visitors[/b] came in from a big mixed crowd outside. That's [b]gene flow[/b]. It brings back any color a dish loses, so [b]%d of %d[/b] dishes still have all three. Luck alone would have wiped more of them out." % [c["visits"], n_dishes - missing, n_dishes]
 
 # ---------------------------------------------------------------------------
 #  THE END
@@ -726,3 +757,43 @@ class Stamp extends Control:
 		var c := Color(ink, t)
 		draw_rect(Rect2(-w * 0.5 - 12, -25, w + 24, 50), c, false, 4.0, true)
 		draw_string(f, Vector2(-w * 0.5, 11), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, c)
+
+# ---------------------------------------------------------------------------
+#  ABOUT
+# ---------------------------------------------------------------------------
+func _check() -> Dictionary:
+	return {"ask": "Fish in one lake are all blue. What would show that blue helps them?",
+		"picks": [["dish-b", "All of them are blue"], ["dish-b dish-b dish-b", "Blue wins in many lakes"], ["coin", "Nothing ever could"]], "right": 1,
+		"why": "One lake could be luck. If blue wins again and again in separate lakes, luck becomes a very poor explanation."}
+
+func _how() -> Array:
+	return [
+		LearnKit.heading("How a case works"),
+		LearnKit.trio([
+			["dish-mix", "Six copies", "Every dish starts with 3 of each color."],
+			["question", "One cause", "Luck, an advantage or visitors. It's the same in all six."],
+			["magnifier", "Your clues", "Who leads, which colors got lost, lifespans and visitors."],
+		], 92),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Click the lids to lift them. You need at least four dishes.\n[b]2.[/b]  Compare. Does the same color lead everywhere? Do the dishes keep all their colors?\n[b]3.[/b]  Not sure? Press [b]Six more copies[/b]. Then name the cause and choose your best proof.", 19),
+		LearnKit.note("A cause can come up twice, so you can't solve the last case by crossing out the others."),
+	]
+
+func _why() -> Array:
+	return [
+		LearnKit.rich("Drift, selection and gene flow can all change which color you see. Looking at one group, you often can't tell them apart. Each one leaves a different [b]pattern[/b] when you look at many groups.", 19),
+		LearnKit.trio([
+			["coin", "Luck", "Dishes go different ways, and most of them lose colors."],
+			["crown", "Advantage", "The same color leads almost everywhere."],
+			["boat", "Visitors", "Lost colors come back, so dishes stay mixed."],
+		], 100),
+		LearnKit.big("Three colors, six dishes, and the same winner every time? Luck does that about [b]1 time in 240[/b]."),
+		LearnKit.rich("That's strong evidence, but it isn't proof. A rare thing still happens now and then. That's why scientists repeat things, and why more copies make a better case.", 19),
+		LearnKit.beside("fly", "In 1956 Peter Buri did it with fruit flies. He kept more than 100 separate groups of 16 flies for 19 generations, all with the same start. Some groups lost one version of a gene, others lost the other. Going [b]both ways[/b] like that is the mark of drift.", true, 140),
+		LearnKit.rich("Mixing these causes up is really common. In one study, almost half of the biology students in advanced college classes confused drift with another cause of evolution. After three cases you've had more practice than most.", 19),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Buri 1956: the fruit flies", "https://doi.org/10.1111/j.1558-5646.1956.tb02864.x"],
+			["Andrews 2012: what students get wrong about drift", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3433298"],
+		]),
+	]
