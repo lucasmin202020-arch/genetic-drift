@@ -112,7 +112,7 @@ func _rolled_lifespan() -> float:
 	return 1000000.0
 
 func _preset_title() -> String:
-	return "One Unlucky Death"
+	return "One Blob Down"
 
 # One sentence. Shown above the lab for the whole run and on the results card.
 func _takeaway_line() -> String:

@@ -3,7 +3,7 @@ extends Control
 
 # ===========================================================================
 #  CARD LIST MENU
-#  The page behind Presets and Drift Events: a title and a grid of picture
+#  The page behind Lessons and Drift Events: a title and a grid of picture
 #  cards. preset_menu.gd and events_menu.gd extend this and only supply words,
 #  pictures and scenes.
 #
@@ -11,13 +11,12 @@ extends Control
 #    "title"     name on the card
 #    "question"  the question it answers
 #    "art"       picture in res://Graphics/Menu/
-#    "warn"      optional red tag ("" for none)
 #    "scene"     scene to open, or "" for a greyed-out "Coming soon" card
 # ===========================================================================
 
 const MENU_SCENE := "res://Scenes/MainMenu.tscn"
-const WARN_COLOR := Color("ff9a94")
 const ART_SIZE := Vector2(176, 110)
+const ART_SIZE_ROOMY := Vector2(232, 145)     # used when there are only a few cards
 
 # --- supplied by the two menus ---
 func _title() -> String: return ""
@@ -89,7 +88,9 @@ func _build_ui() -> void:
 
 func _make_card(data: Dictionary, number: int) -> Button:
 	var scene_path: String = data["scene"]
-	var card := Look.make_card(Vector2(0, ART_SIZE.y + 38.0), _launch.bind(scene_path))
+	var roomy: bool = _entries().size() <= 4      # bigger cards, so the page never looks empty
+	var art_size: Vector2 = ART_SIZE_ROOMY if roomy else ART_SIZE
+	var card := Look.make_card(Vector2(0, art_size.y + (76.0 if roomy else 38.0)), _launch.bind(scene_path))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.mouse_filter = Control.MOUSE_FILTER_PASS     # keep the wheel scrolling the list
 	if scene_path == "":
@@ -100,7 +101,7 @@ func _make_card(data: Dictionary, number: int) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 18)
 	card.add_child(row)
-	var art := Look.picture(str(data["art"]), ART_SIZE)
+	var art := Look.picture(str(data["art"]), art_size)
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(art)
 
@@ -111,20 +112,13 @@ func _make_card(data: Dictionary, number: int) -> Button:
 	words.add_theme_constant_override("separation", 3)
 	row.add_child(words)
 
-	var tags := HBoxContainer.new()
-	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tags.add_theme_constant_override("separation", 12)
-	words.add_child(tags)
-	tags.add_child(Look.label(_tag(number) if scene_path != "" else "Coming soon", 14, Look.AMBER, 850))
-	# A preset that deliberately breaks the no-selection rule says so up top.
-	if str(data.get("warn", "")) != "":
-		tags.add_child(Look.label(str(data["warn"]), 14, WARN_COLOR, 800))
+	words.add_child(Look.label(_tag(number) if scene_path != "" else "Coming soon", 15 if roomy else 14, Look.AMBER, 850))
 
-	var heading := Look.label(str(data["title"]), 19, Look.WHITE, 850)
+	var heading := Look.label(str(data["title"]), 24 if roomy else 20, Look.WHITE, 850)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_constant_override("line_spacing", -3)
 	words.add_child(heading)
-	var question := Look.label(str(data["question"]), 15, Look.TEXT, 600)
+	var question := Look.label(str(data["question"]), 17 if roomy else 16, Look.TEXT, 600)
 	question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(question)
 	return card

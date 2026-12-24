@@ -29,7 +29,7 @@ const EVENTS := [
 		"scene": "res://Scenes/NaturalDisaster.tscn",
 	},
 	{
-		"title": "One Unlucky Death",
+		"title": "One Blob Down",
 		"question": "How small can a drift step be and still change everything?",
 		"art": "e4.webp",
 		"scene": "res://Scenes/UnluckyDeath.tscn",

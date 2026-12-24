@@ -16,7 +16,7 @@ const PRESET_MENU_SCENE := "res://Scenes/PresetMenu.tscn"
 const EVENTS_MENU_SCENE := "res://Scenes/EventsMenu.tscn"
 const INFO_MENU_SCENE := "res://Scenes/InfoMenu.tscn"
 
-const CARD_SIZE := Vector2(316, 304)
+const CARD_SIZE := Vector2(342, 312)
 
 # Coming back from a lesson lands on Modes, not Home. A static var survives
 # scene changes within one run.
@@ -115,7 +115,7 @@ func _build_modes() -> void:
 
 	var title := Look.title("Choose a mode", 46)
 	_centred(col, title)
-	var sub := Look.label("New here? Start with Presets, six short guided lessons.", 17, Look.TEXT, 650)
+	var sub := Look.label("New here? Start with Lessons. There are six, and they're short.", 17, Look.TEXT, 650)
 	_centred(col, sub)
 	_gap(col, 14)
 
@@ -124,7 +124,7 @@ func _build_modes() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(row)
 	var cards: Array = [
-		Look.picture_card("presets.webp", "Presets", "Six guided lessons. Predict, run, then read what happened.", "L1 – L6  ·  Start here  →", CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
+		Look.picture_card("presets.webp", "Lessons", "Six guided lessons. Predict, run, then read what happened.", "L1 – L6  ·  Start here  →", CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
 		Look.picture_card("events.webp", "Drift Events", "Four experiments. Take a reading, fire the event, compare.", "4 events  ·  Hands-on  →", CARD_SIZE, _go.bind(EVENTS_MENU_SCENE)),
 		Look.picture_card("sandbox.webp", "Sandbox", "Your own lab. Paint blobs, drop meteors, build walls, set the rules.", "Free play  ·  Goals  →", CARD_SIZE, _go.bind(PLAYGROUND_SCENE)),
 	]

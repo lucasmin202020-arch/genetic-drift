@@ -1410,15 +1410,15 @@ func _arm_comeback(before_n: int):
 
 func ev_unlucky():
 	if alive_cache.is_empty():
-		_toast("No blobs left to be unlucky.")
+		_toast("No blobs left.")
 		return
 	var before_n: int = alive_cache.size()
-	_snapshot_before("Unlucky Death")
+	_snapshot_before("One Blob Down")
 	var b = alive_cache[randi() % alive_cache.size()]
 	var who: String = "%s %s" % [VARIANT_NAMES[0][b.color_trait], VARIANT_NAMES[1][b.shape_trait]]
 	_kill(b)
 	_snapshot_after()
-	_log("Unlucky death: a %s" % who)
+	_log("One blob down: a %s" % who)
 	_mark_event()
 	_arm_comeback(before_n)
 
@@ -1456,7 +1456,7 @@ func _tick_chaos(delta: float):
 	var roll: float = randf()
 	if roll < 0.5:
 		ev_unlucky()
-		_toast("Chaos: an unlucky death.")
+		_toast("Chaos: one blob down.")
 	elif roll < 0.8:
 		ev_random_meteor()
 		_toast("Chaos: a meteor strikes.")
@@ -1947,7 +1947,7 @@ func _build_events_tab(page: VBoxContainer):
 	var c1 := _card()
 	page.add_child(c1)
 	var v1: VBoxContainer = c1.get_child(0)
-	v1.add_child(_heading("Unlucky Death"))
+	v1.add_child(_heading("One Blob Down"))
 	v1.add_child(_body_text("One random blob dies. Small numbers, real effect."))
 	var b1 := _button("Fire", FIRE, Vector2(0, 34), 15)
 	b1.pressed.connect(ev_unlucky)
@@ -1978,7 +1978,7 @@ func _build_events_tab(page: VBoxContainer):
 	page.add_child(c4)
 	var v4: VBoxContainer = c4.get_child(0)
 	v4.add_child(_heading("Chaos Mode"))
-	v4.add_child(_body_text("Fires a random event on a timer: mostly unlucky deaths, sometimes a meteor, now and then a bottleneck."))
+	v4.add_child(_body_text("Fires a random event on a timer: mostly single deaths, sometimes a meteor, now and then a bottleneck."))
 	_slider_row(v4, "Every", 10, 60, 5, chaos_interval,
 		func(v): return "%ds" % int(v),
 		func(v):
@@ -2584,10 +2584,10 @@ func _guide_tools() -> String:
 func _guide_events() -> String:
 	return (
 		"Events live in the Events tab. Each one is marked with a red line on the graph and written to the log.\n\n"
-		+ "[b]Unlucky Death[/b]\nOne random blob dies. Even one death shifts the shares a little.\n\n"
+		+ "[b]One Blob Down[/b]\nOne random blob dies. Even one death shifts the shares a little.\n\n"
 		+ "[b]Bottleneck[/b]\nA random share of everyone dies at once (50% to 95%, you choose). The few survivors' mix becomes the whole future.\n\n"
 		+ "[b]Random Meteor[/b]\nA crater lands somewhere random. Blobs are born next to their parents, so colors clump, and a meteor can wipe out a whole clump.\n\n"
-		+ "[b]Chaos Mode[/b]\nFires a random event every few seconds (you set how often). Half are unlucky deaths, about a third are meteors, the rest bottlenecks.\n\n"
+		+ "[b]Chaos Mode[/b]\nFires a random event every few seconds (you set how often). Half are single deaths, about a third are meteors, the rest bottlenecks.\n\n"
 		+ "[b]Last event[/b]\nShows every version's share just before and just after the latest event, so you can see what that one moment did."
 	)
 

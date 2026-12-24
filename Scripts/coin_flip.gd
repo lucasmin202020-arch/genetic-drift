@@ -245,7 +245,7 @@ class FreqGraph extends Control:
 #  _science_long_bbcode() and is one click away, never in the way.
 # ---------------------------------------------------------------------------
 func _preset_title() -> String:
-	return "Randomness: The Basis of Genetic Drift"
+	return "Pure Luck"
 
 # One sentence. Shown above the lab for the whole run and on the results card.
 func _takeaway_line() -> String:
@@ -315,7 +315,7 @@ func _menu_scene_path() -> String:
 	return PRESET_MENU_SCENE
 
 func _menu_button_text() -> String:
-	return "Presets"
+	return "Lessons"
 
 # Hooks for subclasses that want extra widgets on the results card.
 func _build_extra_end_content(_vb: VBoxContainer):

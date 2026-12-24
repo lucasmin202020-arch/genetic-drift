@@ -117,16 +117,16 @@ func _build_section_table() -> void:
 		},
 		{
 			"title": "Scenarios",
-			"blurb": "Every preset lesson and drift event: what happens on screen, the concept it teaches, and what to watch for.",
+			"blurb": "Every lesson and drift event: what happens on screen, the concept it teaches, and what to watch for.",
 			"art": "scenarios.webp",
 			"entries": [
-				{"group": "PRESETS", "title": "L1  Randomness (Coin Flip)", "blocks": _e_coin_flip},
-				{"group": "PRESETS", "title": "L2  The Long Shot", "blocks": _e_long_shot},
-				{"group": "PRESETS", "title": "L3  Small vs Large", "blocks": _e_small_large},
-				{"group": "PRESETS", "title": "L4  Parallel Worlds", "blocks": _e_parallel},
-				{"group": "PRESETS", "title": "L5  Gene Flow", "blocks": _e_gene_flow},
-				{"group": "PRESETS", "title": "L6  Drift vs Selection", "blocks": _e_drift_vs_sel},
-				{"group": "DRIFT EVENTS", "title": "One Unlucky Death", "blocks": _e_unlucky},
+				{"group": "LESSONS", "title": "L1  Pure Luck", "blocks": _e_coin_flip},
+				{"group": "LESSONS", "title": "L2  The Long Shot", "blocks": _e_long_shot},
+				{"group": "LESSONS", "title": "L3  Small vs Large", "blocks": _e_small_large},
+				{"group": "LESSONS", "title": "L4  Parallel Worlds", "blocks": _e_parallel},
+				{"group": "LESSONS", "title": "L5  Gene Flow", "blocks": _e_gene_flow},
+				{"group": "LESSONS", "title": "L6  Drift vs Selection", "blocks": _e_drift_vs_sel},
+				{"group": "DRIFT EVENTS", "title": "One Blob Down", "blocks": _e_unlucky},
 				{"group": "DRIFT EVENTS", "title": "Natural Disaster", "blocks": _e_disaster},
 				{"group": "DRIFT EVENTS", "title": "Bottleneck", "blocks": _e_bottleneck},
 				{"group": "DRIFT EVENTS", "title": "Founder Effect", "blocks": _e_founder},
@@ -229,7 +229,7 @@ func _make_hub_card(index: int) -> Button:
 	var sec: Dictionary = SECTIONS[index]
 	var entries: Array = sec["entries"]
 	var card := Look.picture_card(str(sec["art"]), str(sec["title"]), str(sec["blurb"]),
-		"%d topics  ·  Open  →" % entries.size(), Vector2(316, 312), _open_section.bind(index))
+		"%d topics  ·  Open  →" % entries.size(), Vector2(342, 318), _open_section.bind(index))
 	hub_cards.append(card)
 	return card
 
@@ -1394,7 +1394,7 @@ Each blob is one individual. Every blob carries three independent traits:
 
 All three are [b]purely cosmetic[/b]. No colour survives better, no shape breeds faster. That keeps this a [b]pure drift model[/b]: every change you see is chance."""),
 		F(_fig_traits, 250, "The three trait sets. Every combination is possible, and none affects survival or reproduction."),
-		T("""The presets track [b]colour only[/b] — one clear number is easier to read than three. The Sandbox tracks all three, and they drift independently."""),
+		T("""The lessons track [b]colour only[/b] — one clear number is easier to read than three. The Sandbox tracks all three, and they drift independently."""),
 	]
 
 func _e_life() -> Array:
@@ -1428,7 +1428,7 @@ func _e_speed() -> Array:
 	return [
 		T(_h("Speed and controls") + """
 
-The speed slider scales the whole simulation uniformly: from 0.25× to 1.25× in Presets and Drift Events, and from ¼× to 3× in the Sandbox (the amber slider, or the - and + keys). It never favours any trait; it only changes how fast time passes. A run at high speed is the same run, just faster."""),
+The speed slider scales the whole simulation uniformly: from 0.25× to 1.25× in Lessons and Drift Events, and from ¼× to 3× in the Sandbox (the amber slider, or the - and + keys). It never favours any trait; it only changes how fast time passes. A run at high speed is the same run, just faster."""),
 		C("A GOOD HABIT", "Before pressing anything, write down the tracker numbers. Then trigger the event and compare. Drift Events does this for you; in the Sandbox the Last event card in the Events tab does it too.", COL_GREEN),
 	]
 
@@ -1436,12 +1436,12 @@ func _e_modes() -> Array:
 	return [
 		T(_h("The three modes") + """
 
-[b]Presets[/b] — Six guided lessons, in order. Each opens with a [b]Predict First[/b] panel: commit to a guess, then run it. Start here.
+[b]Lessons[/b] — Six guided lessons, in order. Each opens with a [b]Predict First[/b] panel: commit to a guess, then run it. Start here.
 
 [b]Drift Events[/b] — Four hands-on experiments. Take a reading, fire the event yourself, compare before and after.
 
 [b]Sandbox[/b] — Your own lab. Build a population, then paint in migrants, drop meteors, build walls and change the rules. Six optional goals."""),
-		C("SUGGESTED ORDER", "Presets L1 → L6, then the four Drift Events, then the Sandbox. Every scenario is explained in the [b]Scenarios[/b] section here.", COL_BLUE),
+		C("SUGGESTED ORDER", "Lessons L1 → L6, then the four Drift Events, then the Sandbox. Every scenario is explained in the [b]Scenarios[/b] section here.", COL_BLUE),
 	]
 
 # ===========================================================================
@@ -1449,7 +1449,7 @@ func _e_modes() -> Array:
 # ===========================================================================
 func _e_coin_flip() -> Array:
 	return [
-		T(_h("L1 — Randomness: The Basis of Genetic Drift") + "\n" + _q("Does a color have to be better to take over?")),
+		T(_h("L1 — Pure Luck") + "\n" + _q("Does a color have to be better to take over?")),
 		C("SETUP", "One pen. 12 blobs, 4 of each colour, capped at 16. Nothing favours any colour.", COL_DIM),
 		T("""[b]On screen.[/b] The blobs grow up, bump, and the colour graph wobbles. One colour edges ahead, another gets squeezed out, and eventually one reaches 100%. Which one is different every time.
 
@@ -1523,7 +1523,7 @@ func _e_drift_vs_sel() -> Array:
 # ===========================================================================
 func _e_unlucky() -> Array:
 	return [
-		T(_h("One Unlucky Death") + "\n" + _q("What is the smallest possible unit of drift?")),
+		T(_h("One Blob Down") + "\n" + _q("What is the smallest possible unit of drift?")),
 		C("SETUP", "12 blobs, nobody ages. Each press: one random blob dies, one random survivor has a child. Population never changes size.", COL_DIM),
 		T("""[b]On screen.[/b] A blob vanishes. A baby appears beside a random survivor. The count is unchanged; the mix has shifted by one blob. Press twenty times and the shifts pile up. Eventually a colour hits zero and is gone."""),
 		F(_fig_moran, 170, "One random death, one random birth. Twelve before, twelve after — only the colour mix moved, by exactly one."),
@@ -1580,7 +1580,7 @@ func _e_sandbox() -> Array:
 •  [b]Wall[/b] — drag to build barriers; right-click to remove.
 •  [b]Stir[/b] — a gust that scatters blobs and mixes clumps.
 
-[b]Events[/b] — Unlucky Death, Bottleneck (50–95%), Random Meteor, and Chaos Mode, which fires them on a timer.
+[b]Events[/b] — One Blob Down, Bottleneck (50–95%), Random Meteor, and Chaos Mode, which fires them on a timer.
 
 [b]World[/b] — population cap, lifespan, breeding rest and wander speed. Each changes every blob equally.
 
