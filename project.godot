@@ -15,6 +15,11 @@ run/main_scene="uid://8g1qy3evbatt"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://web/icon-512.png"
 
+[autoload]
+
+SymbolFont="*res://Scripts/symbol_font.gd"
+WebPage="*res://Scripts/web_page.gd"
+
 [display]
 
 window/size/mode=2

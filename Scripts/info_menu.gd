@@ -38,7 +38,6 @@ signal closed
 var overlay_mode: bool = false
 
 const MENU_SCENE := "res://Scenes/MainMenu.tscn"
-const FONT_PATH := "res://Fonts/Nunito.ttf"
 
 # OPTIONAL: real sprite art for figures that draw blobs. Leave "" for the
 # procedural shapes.
@@ -49,22 +48,18 @@ const BLOB_TEXTURES := {
 }
 
 const SIDEBAR_W := 236.0
-const PARTICLES := 42
-const COL_BORDER := Color(0.26, 0.26, 0.31)
-const COL_BORDER_HOT := Color(0.62, 0.62, 0.70)
 
 const COL_RED := Color(0.90, 0.38, 0.38)
 const COL_GREEN := Color(0.42, 0.80, 0.48)
 const COL_BLUE := Color(0.42, 0.62, 0.95)
-const COL_AMBER := Color(1.0, 0.78, 0.36)
+const COL_AMBER := Look.AMBER
 const COL_GOLD := Color(1.0, 0.85, 0.30)
-const COL_TEXT := Color(0.90, 0.90, 0.92)
-const COL_DIM := Color(0.58, 0.58, 0.64)
+const COL_TEXT := Look.TEXT
+const COL_DIM := Look.DIM
 const COL_GRID := Color(1.0, 1.0, 1.0, 0.10)
-const COL_PLOT_BG := Color(0.07, 0.07, 0.09)
-const COL_PANEL := Color(0.14, 0.14, 0.17)
-const COL_PANEL_DARK := Color(0.11, 0.11, 0.14)
-const COL_BG := Color(0.10, 0.10, 0.12)
+const COL_PLOT_BG := Color(0.012, 0.055, 0.15)
+const COL_PANEL := Color(0.03, 0.12, 0.28, 0.94)
+const COL_PANEL_DARK := Color(0.015, 0.075, 0.19, 0.94)
 
 var hub: Control
 var page: Control
@@ -80,17 +75,10 @@ var sidebar_buttons: Array = []
 var _walk_cache: Dictionary = {}
 var t: float = 0.0
 var rng := RandomNumberGenerator.new()
-var bg_canvas: Control
-var glow_a: Sprite2D
-var glow_b: Sprite2D
-var particles: Array = []
-var hub_cards: Array = []       # {"btn", "style", "cta"}
-var icon_canvases: Array = []
+var hub_cards: Array = []
 var hub_title: Label
 var hub_sub: Label
 var _tex_cache: Dictionary = {}
-var _font_file: FontFile = null
-var _fonts: Dictionary = {}
 
 # ---------------------------------------------------------------------------
 #  SECTION TABLE
@@ -102,7 +90,7 @@ func _build_section_table() -> void:
 		{
 			"title": "What is genetic drift?",
 			"blurb": "The theory. Where drift comes from, what it does to a population, and how it differs from natural selection.",
-			"icon": _icon_drift,
+			"art": "theory.webp",
 			"entries": [
 				{"group": "", "title": "The basic idea", "blocks": _e_basic},
 				{"group": "", "title": "Why it happens", "blocks": _e_why},
@@ -118,7 +106,7 @@ func _build_section_table() -> void:
 		{
 			"title": "How the lab works",
 			"blurb": "The blobs, their lives, the tracker, the speed control, and the three modes.",
-			"icon": _icon_lab,
+			"art": "lab.webp",
 			"entries": [
 				{"group": "", "title": "The blobs", "blocks": _e_blobs},
 				{"group": "", "title": "The life of a blob", "blocks": _e_life},
@@ -130,7 +118,7 @@ func _build_section_table() -> void:
 		{
 			"title": "Scenarios",
 			"blurb": "Every preset lesson and drift event: what happens on screen, the concept it teaches, and what to watch for.",
-			"icon": _icon_scenarios,
+			"art": "scenarios.webp",
 			"entries": [
 				{"group": "PRESETS", "title": "L1  Randomness (Coin Flip)", "blocks": _e_coin_flip},
 				{"group": "PRESETS", "title": "L2  The Long Shot", "blocks": _e_long_shot},
@@ -152,132 +140,19 @@ func _build_section_table() -> void:
 # ---------------------------------------------------------------------------
 func _ready():
 	rng.randomize()
-	_apply_font_theme()
+	theme = Look.make_theme()
 	_fit_to_window()
 	get_viewport().size_changed.connect(_fit_to_window)
 	_build_section_table()
-	_init_particles()
-	_build_background()
+	Look.add_backdrop(self)
 	_build_hub()
 	_build_page()
 	_show_hub()
-
-func _process(delta: float) -> void:
-	t += delta
-	_step_particles(delta)
-	if bg_canvas:
-		bg_canvas.queue_redraw()
-	if hub.visible:
-		for ic in icon_canvases:
-			var c: Control = ic
-			c.queue_redraw()
-	if glow_a and glow_b:
-		var s: Vector2 = get_viewport_rect().size
-		glow_a.position = Vector2(s.x * 0.20 + sin(t * 0.13) * 70.0, s.y * 0.28 + cos(t * 0.11) * 40.0)
-		glow_b.position = Vector2(s.x * 0.82 + sin(t * 0.09 + 2.0) * 70.0, s.y * 0.80 + cos(t * 0.14 + 1.0) * 40.0)
-
-# ---------------------------------------------------------------------------
-#  FONT (same setup as main_menu.gd)
-# ---------------------------------------------------------------------------
-func _ui_font(weight: int) -> Font:
-	if _font_file == null:
-		return ThemeDB.fallback_font
-	if _fonts.has(weight):
-		return _fonts[weight]
-	var fv := FontVariation.new()
-	fv.base_font = _font_file
-	var ts: TextServer = TextServerManager.get_primary_interface()
-	fv.variation_opentype = {ts.name_to_tag("wght"): float(weight)}
-	_fonts[weight] = fv
-	return fv
-
-func _apply_font_theme() -> void:
-	if ResourceLoader.exists(FONT_PATH):
-		_font_file = load(FONT_PATH)
-	var th := Theme.new()
-	th.default_font = _ui_font(500)
-	th.default_font_size = 16
-	th.set_font("bold_font", "RichTextLabel", _ui_font(750))
-	theme = th
 
 func _fit_to_window():
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
-
-func _build_background() -> void:
-	var bg := ColorRect.new()
-	bg.color = COL_BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-
-	glow_a = _make_glow(380, COL_BLUE, 0.07)
-	glow_b = _make_glow(440, COL_RED, 0.05)
-	add_child(glow_a)
-	add_child(glow_b)
-
-	bg_canvas = Control.new()
-	bg_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg_canvas.draw.connect(_draw_background)
-	add_child(bg_canvas)
-
-func _make_glow(radius: int, color: Color, alpha: float) -> Sprite2D:
-	var px: int = radius * 2
-	var img := Image.create(px, px, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var centre := Vector2(radius, radius)
-	for y in range(px):
-		for x in range(px):
-			var d: float = Vector2(x, y).distance_to(centre)
-			if d <= radius:
-				var k: float = 1.0 - smoothstep(0.0, float(radius), d)
-				img.set_pixel(x, y, Color(color.r, color.g, color.b, k * k * alpha))
-	var sp := Sprite2D.new()
-	sp.texture = ImageTexture.create_from_image(img)
-	return sp
-
-func _init_particles() -> void:
-	var cols: Array = [COL_RED, COL_GREEN, COL_BLUE, COL_BLUE, COL_DIM]
-	var s: Vector2 = get_viewport_rect().size
-	for i in range(PARTICLES):
-		var depth: float = rng.randf()
-		particles.append({
-			"p": Vector2(rng.randf() * s.x, rng.randf() * s.y),
-			"v": Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized() * (6.0 + 14.0 * depth),
-			"r": 2.5 + 6.0 * depth,
-			"a": 0.05 + 0.13 * depth,
-			"col": cols[rng.randi() % cols.size()],
-			"ph": rng.randf() * TAU,
-		})
-
-func _step_particles(delta: float) -> void:
-	var s: Vector2 = get_viewport_rect().size
-	for pt in particles:
-		var d: Dictionary = pt
-		var v: Vector2 = d["v"]
-		var ph: float = float(d["ph"])
-		v = v.rotated(sin(t * 0.35 + ph) * 0.35 * delta)
-		var p: Vector2 = d["p"] + v * delta
-		var m: float = 30.0
-		if p.x < -m: p.x = s.x + m
-		if p.x > s.x + m: p.x = -m
-		if p.y < -m: p.y = s.y + m
-		if p.y > s.y + m: p.y = -m
-		d["p"] = p
-		d["v"] = v
-
-func _draw_background() -> void:
-	var c: Control = bg_canvas
-	for pt in particles:
-		var d: Dictionary = pt
-		var p: Vector2 = d["p"]
-		var r: float = float(d["r"])
-		var a: float = float(d["a"]) * (0.85 + 0.15 * sin(t * 0.8 + float(d["ph"])))
-		var col: Color = d["col"]
-		c.draw_circle(p, r * 3.2, Color(col.r, col.g, col.b, a * 0.18))
-		c.draw_circle(p, r, Color(col.r, col.g, col.b, a))
 
 func _go(path: String) -> void:
 	if not ResourceLoader.exists(path):
@@ -320,22 +195,13 @@ func _build_hub() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(col)
 
-	var title := Label.new()
-	hub_title = title
-	title.text = "Learn"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", _ui_font(800))
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95))
-	col.add_child(title)
+	hub_title = Look.title("Learn", 46)
+	hub_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(hub_title)
 
-	var sub := Label.new()
-	hub_sub = sub
-	sub.text = "Pick a section. Everything in the lab is explained somewhere in here."
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 15)
-	sub.add_theme_color_override("font_color", COL_DIM)
-	col.add_child(sub)
+	hub_sub = Look.label("Pick a section. Everything in the lab is explained somewhere in here.", 17, Look.TEXT, 650)
+	hub_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(hub_sub)
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
@@ -353,7 +219,7 @@ func _build_hub() -> void:
 	gap2.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap2)
 
-	var back := _make_button(_exit_button_text("←  Back to modes"), Color(0.32, 0.32, 0.35), Vector2(220, 46), 17)
+	var back := _make_button(_exit_button_text("←  Back to modes"), Vector2(220, 46), 17)
 	var back_wrap := CenterContainer.new()
 	back_wrap.add_child(back)
 	col.add_child(back_wrap)
@@ -361,116 +227,11 @@ func _build_hub() -> void:
 
 func _make_hub_card(index: int) -> Button:
 	var sec: Dictionary = SECTIONS[index]
-	var card := Button.new()
-	card.custom_minimum_size = Vector2(300, 330)
-	var style := _card_style(COL_PANEL, COL_BORDER)
-	for slot in ["normal", "hover", "pressed", "focus"]:
-		card.add_theme_stylebox_override(str(slot), style)
-	card.pressed.connect(_open_section.bind(index))
-	var entry: Dictionary = {"btn": card, "style": style, "cta": null}
-	hub_cards.append(entry)
-	card.mouse_entered.connect(_on_card_hover.bind(entry, true))
-	card.mouse_exited.connect(_on_card_hover.bind(entry, false))
-	card.button_down.connect(_on_card_down.bind(entry))
-	card.button_up.connect(_on_card_hover.bind(entry, true))
-
-	# Children of a Button don't get laid out by it, so anchor a container
-	# over the whole card and let clicks pass through to the button.
-	var pad := MarginContainer.new()
-	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 18)
-	pad.add_theme_constant_override("margin_right", 18)
-	pad.add_theme_constant_override("margin_top", 16)
-	pad.add_theme_constant_override("margin_bottom", 16)
-	card.add_child(pad)
-
-	var vb := VBoxContainer.new()
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 10)
-	pad.add_child(vb)
-
-	var icon := Control.new()
-	icon.custom_minimum_size = Vector2(0, 120)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var drawer: Callable = sec["icon"]
-	icon.draw.connect(func(): drawer.call(icon))
-	icon.resized.connect(icon.queue_redraw)
-	vb.add_child(icon)
-	icon_canvases.append(icon)
-
-	var t := Label.new()
-	t.text = str(sec["title"])
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_theme_font_override("font", _ui_font(750))
-	t.add_theme_font_size_override("font_size", 20)
-	t.add_theme_color_override("font_color", COL_TEXT)
-	vb.add_child(t)
-
-	var b := Label.new()
-	b.text = str(sec["blurb"])
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", COL_DIM)
-	vb.add_child(b)
-
-	var n := Label.new()
 	var entries: Array = sec["entries"]
-	n.text = "%d topics  ·  Open  →" % entries.size()
-	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	n.add_theme_font_size_override("font_size", 13)
-	n.add_theme_color_override("font_color", Color(COL_AMBER.r, COL_AMBER.g, COL_AMBER.b, 0.75))
-	vb.add_child(n)
-	entry["cta"] = n
+	var card := Look.picture_card(str(sec["art"]), str(sec["title"]), str(sec["blurb"]),
+		"%d topics  ·  Open  →" % entries.size(), Vector2(316, 312), _open_section.bind(index))
+	hub_cards.append(card)
 	return card
-
-func _on_card_hover(entry: Dictionary, on: bool) -> void:
-	var btn: Button = entry["btn"]
-	var style: StyleBoxFlat = entry["style"]
-	btn.pivot_offset = btn.size * 0.5
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(btn, "scale", Vector2(1.03, 1.03) if on else Vector2.ONE, 0.18)
-	tw.tween_property(style, "border_color", COL_BORDER_HOT if on else COL_BORDER, 0.18)
-	tw.tween_property(style, "bg_color", COL_PANEL.lightened(0.05) if on else COL_PANEL, 0.18)
-	tw.tween_property(style, "shadow_size", 22 if on else 10, 0.18)
-	if entry["cta"] != null:
-		var cta: Label = entry["cta"]
-		tw.tween_property(cta, "theme_override_colors/font_color", COL_AMBER if on else Color(COL_AMBER.r, COL_AMBER.g, COL_AMBER.b, 0.75), 0.18)
-
-func _on_card_down(entry: Dictionary) -> void:
-	var btn: Button = entry["btn"]
-	btn.pivot_offset = btn.size * 0.5
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(btn, "scale", Vector2(0.985, 0.985), 0.08)
-
-func _play_hub_intro() -> void:
-	hub_title.modulate.a = 0.0
-	hub_sub.modulate.a = 0.0
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(hub_title, "modulate:a", 1.0, 0.4)
-	tw.tween_property(hub_sub, "modulate:a", 1.0, 0.4).set_delay(0.08)
-	for i in range(hub_cards.size()):
-		var d: Dictionary = hub_cards[i]
-		var btn: Button = d["btn"]
-		btn.modulate.a = 0.0
-		btn.scale = Vector2(0.94, 0.94)
-		btn.pivot_offset = btn.custom_minimum_size * 0.5
-		var delay: float = 0.14 + 0.09 * float(i)
-		tw.tween_property(btn, "modulate:a", 1.0, 0.4).set_delay(delay)
-		tw.tween_property(btn, "scale", Vector2.ONE, 0.4).set_delay(delay)
-
-func _card_style(bg: Color, border: Color) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.set_corner_radius_all(16)
-	s.set_border_width_all(1)
-	s.border_color = border
-	s.shadow_color = Color(0, 0, 0, 0.35)
-	s.shadow_size = 10
-	s.shadow_offset = Vector2(0, 6)
-	return s
 
 # ---------------------------------------------------------------------------
 #  PAGE (sidebar + content)
@@ -497,19 +258,19 @@ func _build_page() -> void:
 	header.add_theme_constant_override("separation", 16)
 	col.add_child(header)
 
-	var back := _make_button("←  Sections", Color(0.28, 0.28, 0.31), Vector2(150, 40), 15)
+	var back := _make_button("←  Sections", Vector2(150, 40), 15)
 	back.pressed.connect(_show_hub)
 	header.add_child(back)
 
 	page_title = Label.new()
-	page_title.add_theme_font_override("font", _ui_font(750))
-	page_title.add_theme_font_size_override("font_size", 24)
+	page_title.add_theme_font_override("font", Look.title_font())
+	page_title.add_theme_font_size_override("font_size", 28)
 	page_title.add_theme_color_override("font_color", COL_TEXT)
 	page_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(page_title)
 
-	var menu := _make_button(_exit_button_text("Exit to modes"), Color(0.22, 0.22, 0.25), Vector2(130, 40), 14)
+	var menu := _make_button(_exit_button_text("Exit to modes"), Vector2(130, 40), 14)
 	menu.pressed.connect(_leave)
 	header.add_child(menu)
 
@@ -573,7 +334,7 @@ func _panel_style(bg: Color) -> StyleBoxFlat:
 func _show_hub() -> void:
 	hub.visible = true
 	page.visible = false
-	_play_hub_intro()
+	Look.play_in(self, [hub_title, hub_sub] + hub_cards)
 
 func _open_section(index: int) -> void:
 	current_section = index
@@ -631,8 +392,8 @@ func _refresh_sidebar_styles() -> void:
 	for i in range(sidebar_buttons.size()):
 		var b: Button = sidebar_buttons[i]
 		var selected: bool = (i == current_entry)
-		var bg: Color = Color(0.22, 0.22, 0.26) if selected else Color(0, 0, 0, 0)
-		var hover: Color = Color(0.22, 0.22, 0.26) if selected else Color(0.16, 0.16, 0.19)
+		var bg: Color = Color(0.10, 0.29, 0.56) if selected else Color(0, 0, 0, 0)
+		var hover: Color = Color(0.10, 0.29, 0.56) if selected else Color(0.06, 0.19, 0.40)
 		b.add_theme_stylebox_override("normal", _side_style(bg))
 		b.add_theme_stylebox_override("hover", _side_style(hover))
 		b.add_theme_stylebox_override("pressed", _side_style(bg))
@@ -699,7 +460,7 @@ func _add_prev_next(entries: Array, index: int) -> void:
 
 	if index > 0:
 		var prev_e: Dictionary = entries[index - 1]
-		var pb := _make_button("←  " + str(prev_e["title"]), Color(0.24, 0.24, 0.27), Vector2(0, 40), 14)
+		var pb := _make_button("←  " + str(prev_e["title"]), Vector2(0, 40), 14)
 		pb.pressed.connect(_select_entry.bind(index - 1))
 		row.add_child(pb)
 
@@ -709,11 +470,11 @@ func _add_prev_next(entries: Array, index: int) -> void:
 
 	if index < entries.size() - 1:
 		var next_e: Dictionary = entries[index + 1]
-		var nb := _make_button(str(next_e["title"]) + "  →", Color(0.86, 0.46, 0.46), Vector2(0, 40), 14)
+		var nb := _make_button(str(next_e["title"]) + "  →", Vector2(0, 40), 14, true)
 		nb.pressed.connect(_select_entry.bind(index + 1))
 		row.add_child(nb)
 	else:
-		var hb := _make_button("Back to sections  →", Color(0.86, 0.46, 0.46), Vector2(0, 40), 14)
+		var hb := _make_button("Back to sections  →", Vector2(0, 40), 14, true)
 		hb.pressed.connect(_show_hub)
 		row.add_child(hb)
 
@@ -776,7 +537,7 @@ func _add_figure(vb: VBoxContainer, drawer: Callable, height: int, caption: Stri
 	st.bg_color = COL_PANEL_DARK
 	st.set_corner_radius_all(10)
 	st.set_border_width_all(1)
-	st.border_color = Color(0.26, 0.26, 0.31)
+	st.border_color = Look.EDGE
 	st.content_margin_left = 14
 	st.content_margin_right = 14
 	st.content_margin_top = 12
@@ -824,45 +585,14 @@ func _q(question: String) -> String:
 # ---------------------------------------------------------------------------
 #  BUTTONS (same look as the rest of the lab)
 # ---------------------------------------------------------------------------
-func _make_button(text: String, base_color: Color, min_size: Vector2, font_size: int) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", font_size)
-	var style := _rounded_style(base_color)
-	for slot in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(str(slot), style)
-	b.mouse_entered.connect(func():
-		b.pivot_offset = b.size * 0.5
-		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(b, "scale", Vector2(1.04, 1.04), 0.14)
-		tw.tween_property(style, "bg_color", base_color.lightened(0.10), 0.14))
-	b.mouse_exited.connect(func():
-		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(b, "scale", Vector2.ONE, 0.14)
-		tw.tween_property(style, "bg_color", base_color, 0.14))
-	var text_col := Color(0.10, 0.10, 0.10) if base_color.get_luminance() > 0.5 else Color(0.93, 0.93, 0.93)
-	b.add_theme_color_override("font_color", text_col)
-	b.add_theme_color_override("font_hover_color", text_col)
-	b.add_theme_color_override("font_pressed_color", text_col)
-	b.add_theme_color_override("font_focus_color", text_col)
-	return b
-
-func _rounded_style(c: Color) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_corner_radius_all(33)
-	s.content_margin_left = 20
-	s.content_margin_right = 20
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	return s
+func _make_button(text: String, min_size: Vector2, font_size: int, main: bool = false) -> Button:
+	return Look.button(text, min_size, font_size, main)
 
 # ===========================================================================
 #  DRAWING PRIMITIVES
 # ===========================================================================
 func _font() -> Font:
-	return _ui_font(600)
+	return Look.font(600)
 
 func _label(c: Control, pos: Vector2, text: String, size: int, col: Color) -> void:
 	c.draw_string(_font(), pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
@@ -1070,68 +800,6 @@ func _plot_axis_labels(c: Control, rect: Rect2) -> void:
 # ===========================================================================
 #  HUB ICONS
 # ===========================================================================
-func _icon_drift(c: Control) -> void:
-	var rect := Rect2(10.0, 10.0, c.size.x - 20.0, c.size.y - 20.0)
-	c.draw_rect(rect, COL_PLOT_BG, true)
-	for f in [0.25, 0.5, 0.75]:
-		var y: float = rect.end.y - rect.size.y * float(f)
-		c.draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), Color(1, 1, 1, 0.05), 1.0)
-	var cycle: float = fmod(t, 8.0)
-	var progress: float = clamp(cycle / 5.0, 0.0, 1.0)
-	progress = progress * progress * (3.0 - 2.0 * progress)
-	var lines: Array = _walks("icon", 18, 64, 3, 20260906)
-	var cols: Array = [COL_RED, COL_GREEN, COL_BLUE]
-	for li in range(lines.size()):
-		var series: Array = lines[li]
-		var col: Color = cols[li % 3]
-		var n: int = series.size()
-		var reach: float = progress * float(n - 1)
-		var full: int = int(floor(reach))
-		var pts := PackedVector2Array()
-		for i in range(full + 1):
-			pts.append(Vector2(rect.position.x + rect.size.x * float(i) / float(n - 1), rect.end.y - rect.size.y * float(series[i])))
-		if full < n - 1:
-			var frac: float = reach - float(full)
-			var yv: float = lerp(float(series[full]), float(series[full + 1]), frac)
-			pts.append(Vector2(rect.position.x + rect.size.x * reach / float(n - 1), rect.end.y - rect.size.y * yv))
-		if pts.size() >= 2:
-			c.draw_polyline(pts, col, 2.0, true)
-			c.draw_circle(pts[pts.size() - 1], 3.0, col)
-	c.draw_rect(rect, Color(1, 1, 1, 0.12), false, 1.0)
-
-func _icon_lab(c: Control) -> void:
-	var cy: float = c.size.y * 0.5
-	var cx: float = c.size.x * 0.5
-	var specs: Array = [[-84.0, COL_RED, 0, 1, 0.0], [0.0, COL_GREEN, 1, 3, 2.1], [84.0, COL_BLUE, 2, 1, 4.2]]
-	for s in specs:
-		var sp: Array = s
-		var phase: float = float(sp[4])
-		var bob: float = sin(t * 1.6 + phase) * 4.0
-		var blink: bool = fmod(t + phase * 0.7, 4.3) < 0.13
-		_draw_blob(c, Vector2(cx + float(sp[0]), cy + bob), 30.0, sp[1], int(sp[2]), int(sp[3]), blink)
-
-func _icon_scenarios(c: Control) -> void:
-	var w: float = c.size.x
-	var h: float = c.size.y
-	var gap: float = 8.0
-	var cw: float = (w - 20.0 - gap) * 0.5
-	var ch: float = (h - 20.0 - gap) * 0.5
-	var sets: Array = [
-		[COL_RED, COL_GREEN, COL_BLUE, COL_RED],
-		[COL_BLUE, COL_BLUE, COL_BLUE, COL_BLUE],
-		[COL_GREEN, COL_RED, COL_GREEN, COL_GREEN],
-		[COL_RED, COL_RED, COL_BLUE, COL_RED],
-	]
-	for i in range(4):
-		var col_i: int = i % 2
-		var row_i: int = int(floor(float(i) / 2.0))
-		var r := Rect2(10.0 + col_i * (cw + gap), 10.0 + row_i * (ch + gap), cw, ch)
-		_draw_cluster(c, r, sets[i], 2)
-		# each pen takes a turn lighting up
-		var glow: float = clamp(1.0 - abs(fmod(t * 0.5, 4.0) - float(i)) * 1.6, 0.0, 1.0)
-		if glow > 0.0:
-			c.draw_rect(r, Color(1.0, 0.78, 0.36, 0.55 * glow), false, 1.5)
-
 # ===========================================================================
 #  FIGURES — THEORY
 # ===========================================================================

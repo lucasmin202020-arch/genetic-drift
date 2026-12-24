@@ -11,7 +11,7 @@
 	<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 	<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 	<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-	<meta name="theme-color" content="#1a1a1f">
+	<meta name="theme-color" content="#03204c">
 
 	<!-- visitor analytics (Umami, no cookies). Only counts visits on driftsim.app. -->
 	<script defer src="https://cloud.umami.is/script.js" data-website-id="33711a7b-4cff-49d4-964f-3a82e40e5e5c" data-domains="driftsim.app"></script>
@@ -33,186 +33,284 @@
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
 
+	<link rel="preload" as="font" type="font/woff2" href="landing/bagel-fat-one.woff2" crossorigin>
+	<link rel="preload" as="image" href="landing/still.webp">
 	<style>
+		@font-face { font-family: "Bagel Fat One"; src: url("landing/bagel-fat-one.woff2") format("woff2"); font-display: swap; }
+		@font-face { font-family: "Nunito"; src: url("landing/nunito.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
+
 		html, body {
 			margin: 0;
 			padding: 0;
 			width: 100%;
 			height: 100%;
 			overflow: hidden;
-			background: #1a1a1f;
-			color: #f7f7fa;
+			background: #03102f;
+			color: #fff;
 			font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
 		}
-		#canvas {
-			display: block;
-			margin: 0;
-			color: #1a1a1f;
-			outline: none;
-		}
+		#canvas { display: block; margin: 0; outline: none; }
 		#canvas:focus { outline: none; }
 
-		/* loading screen: three blobs that pulse in sequence, then the bar */
-		#status {
-			position: absolute;
+		/* ---- landing page: sits on top of the game until someone presses Play ---- */
+		#landing {
+			position: fixed;
 			inset: 0;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			gap: 22px;
-			background: #1a1a1f;
+			z-index: 10;
+			overflow: hidden;
+			background: #03204c;
+			transition: opacity .55s ease, transform .55s cubic-bezier(.5, 0, .2, 1), visibility 0s .55s;
+			opacity: 0;
 			visibility: hidden;
+			transform: scale(1.06);
 		}
-		#status-blobs { display: flex; gap: 22px; }
-		.blob {
-			width: 46px; height: 46px; border-radius: 50%;
+		#landing.show { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+		/* the same fitting sums as resize() in landing/scene.js */
+		.still, #scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+		.still {
+			background: linear-gradient(#00183f, #03204c 40%);
+			--w: max(100vw, 177.78vh);
+		}
+		.still img { position: absolute; bottom: 0; left: 50%; width: var(--w); height: auto; transform: translateX(-50%); }
+		@media (max-aspect-ratio: 1/1) { .still { --w: max(100vw, 113.78vh); --w: max(100vw, 113.78dvh); } }
+		#scene { opacity: 0; transition: opacity .5s; touch-action: manipulation; }
+		#scene.on { opacity: 1; }
+
+		.top {
+			position: absolute;
+			inset: 0 0 auto;
+			display: flex;
+			justify-content: flex-end;
+			gap: clamp(20px, 2.4vw, 38px);
+			padding: clamp(18px, 3.6vh, 34px) clamp(20px, 3vw, 48px);
+			font-weight: 750;
+			font-size: clamp(15px, 1.2vw, 19px);
+		}
+		.top a, .top button {
+			all: unset;
+			cursor: pointer;
+			color: #fff;
+			padding: 6px 2px;
+			background: linear-gradient(#ffc85c, #ffc85c) 0 100% / 0 3px no-repeat;
+			transition: background-size .25s;
+		}
+		.top a:hover, .top button:hover { background-size: 100% 3px; }
+		:is(.top a, .top button, .play, .teach):focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 10px; }
+
+		.hero {
+			position: absolute;
+			inset: 0 0 auto;
+			padding-top: clamp(52px, 8vh, 96px);
+			text-align: center;
+			pointer-events: none;
+		}
+		.hero > * { pointer-events: auto; }
+		h1 {
+			margin: 0;
+			font: 400 clamp(56px, min(9.3vw, 16.4vh), 190px)/1 "Bagel Fat One", "Nunito", sans-serif;
+			letter-spacing: -.01em;
+			color: #fff;
+			text-shadow: 0 .02em 0 #bcd9f5, 0 .045em 0 #7fb0dd, 0 .1em .16em #00183f99;
+			pointer-events: none;
+		}
+		.line {
+			margin: clamp(8px, 1.6vh, 18px) auto clamp(16px, 3.2vh, 34px);
+			min-height: 1.35em;
+			font-size: clamp(18px, min(1.85vw, 3.3vh), 36px);
+			line-height: 1.35;
+			font-weight: 750;
+			color: #e6f1ff;
+			text-wrap: balance;
+			transition: opacity .35s;
+			pointer-events: none;
+		}
+		.line.swap { opacity: 0; }
+		.line b { font-weight: 900; }
+		.go { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; padding: 0 20px; }
+		.play, .teach {
+			box-sizing: border-box;
+			font: 850 clamp(18px, min(1.45vw, 2.7vh), 27px)/1 "Nunito", sans-serif;
+			padding: .92em 1.7em;
+			border-radius: 1.1em;
+			cursor: pointer;
+			text-decoration: none;
+			transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .18s, background-color .2s;
+		}
+		.play {
 			position: relative;
-			animation: pulse 1.5s ease-in-out infinite;
+			overflow: hidden;
+			min-width: 9.6em;
+			border: 0;
+			color: #2b1900;
+			background: linear-gradient(#ffdc8a, #ffc04a 55%, #ffb02e);
+			box-shadow: inset 0 .12em .1em #fff6dc, inset 0 -.18em .3em #e98a1580, 0 .32em 0 #b8740f, 0 .7em 1.3em #00143888;
 		}
-		.blob::after {
-			content: ""; position: absolute;
-			width: 13px; height: 13px; border-radius: 50%;
-			background: #f7f7fa; top: 14px; left: 16px;
-			box-shadow: inset 0 0 0 4px #f7f7fa, inset 0 0 0 7px #14141a;
+		.play:hover { transform: translateY(-2px) scale(1.03); box-shadow: inset 0 .12em .1em #fff6dc, inset 0 -.18em .3em #e98a1580, 0 .42em 0 #b8740f, 0 .9em 1.7em #001438aa; }
+		.play:active { transform: translateY(.24em) scale(.99); box-shadow: inset 0 .12em .1em #fff6dc, inset 0 -.18em .3em #e98a1580, 0 .08em 0 #b8740f, 0 .3em .6em #00143888; }
+		.play i { position: absolute; inset: 0 auto 0 0; width: 0; background: #ffffff70; transition: width .2s; }
+		.play span { position: relative; }
+		.play.busy { cursor: progress; }
+		.teach {
+			color: #fff;
+			background: #0a2c5e80;
+			border: 2px solid #ffffff80;
+			-webkit-backdrop-filter: blur(8px);
+			backdrop-filter: blur(8px);
 		}
-		.blob.r { background: #e66161; }
-		.blob.g { background: #6bcc7a; animation-delay: .25s; }
-		.blob.b { background: #6b9ef2; animation-delay: .5s; }
-		@keyframes pulse {
-			0%, 100% { transform: translateY(0) scale(1); opacity: .85; }
-			50%      { transform: translateY(-8px) scale(1.06); opacity: 1; }
+		.teach:hover { background: #17508fb0; transform: translateY(-2px); }
+		#notice { margin: 16px auto 0; max-width: 460px; padding: 0 20px; font-weight: 700; color: #ffd9d9; white-space: pre-line; }
+		#notice:empty { display: none; }
+
+		@media (max-aspect-ratio: 1/1) {
+			.hero { padding-top: clamp(76px, 11vh, 130px); }
+			h1 { font-size: clamp(60px, 20vw, 170px); }
+			.line { max-width: 15em; }
 		}
-		#status-title { font-weight: 800; font-size: 28px; letter-spacing: .2px; }
-		#status-progress {
-			width: 220px; height: 6px; border-radius: 3px;
-			background: #2a2a31; overflow: hidden;
+		@media (prefers-reduced-motion: reduce) {
+			#landing, #scene, .play, .teach, .line, .top a, .top button { transition: none; }
 		}
-		#status-progress-inner {
-			height: 100%; width: 0%;
-			background: #6b9ef2; border-radius: 3px;
-			transition: width .15s ease-out;
-		}
-		#status-notice {
-			max-width: 420px; text-align: center;
-			font-size: 14px; line-height: 1.5; color: #9a9aa8;
-			padding: 0 16px;
-		}
-		#status-notice.error { color: #e66161; }
 	</style>
 </head>
 <body>
-	<canvas id="canvas">
+	<canvas id="canvas" tabindex="0">
 		Your browser does not support the canvas tag.
 	</canvas>
 
-	<noscript>
-		Your browser does not support JavaScript.
-	</noscript>
-
-	<div id="status">
-		<div id="status-blobs">
-			<div class="blob r"></div>
-			<div class="blob g"></div>
-			<div class="blob b"></div>
+	<main id="landing" class="show">
+		<div class="still"><img src="landing/still.webp" alt="" width="1920" height="1080"></div>
+		<canvas id="scene" aria-hidden="true"></canvas>
+		<nav class="top">
+			<button type="button" data-open="modes">Modes</button>
+			<button type="button" data-open="learn">Learn</button>
+			<a href="teachers/">For teachers</a>
+		</nav>
+		<div class="hero">
+			<h1>DriftSim</h1>
+			<p class="line" id="line">No color is better. One still takes over.</p>
+			<div class="go">
+				<button class="play" id="play" type="button" data-open="modes"><i id="play-bar"></i><span id="play-text">Play the sim</span></button>
+				<a class="teach" href="teachers/">I’m a teacher</a>
+			</div>
+			<div id="notice" role="alert"></div>
+			<noscript><p class="line">DriftSim needs JavaScript turned on.</p></noscript>
 		</div>
-		<div id="status-title">DriftSim</div>
-		<div id="status-progress"><div id="status-progress-inner"></div></div>
-		<div id="status-notice"></div>
-	</div>
+	</main>
 
+	<script src="landing/scene.js"></script>
 	<script src="index.js"></script>
 	<script>
-		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":842564,"index.wasm":37685705},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1293036,"index.wasm":37685705},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 		const GODOT_THREADS_ENABLED = false;
 		const engine = new Engine(GODOT_CONFIG);
 
 		(function () {
-			const statusOverlay = document.getElementById('status');
-			const statusProgress = document.getElementById('status-progress');
-			const statusProgressInner = document.getElementById('status-progress-inner');
-			const statusNotice = document.getElementById('status-notice');
+			const $ = (id) => document.getElementById(id);
+			const landing = $('landing');
+			const line = $('line');
+			const TAGLINE = line.textContent;
+			let scene = null;
+			let state = 'idle';        // idle → loading → ready, or failed
+			let landingUp = true;
 
-			let initializing = true;
-			let statusMode = '';
+			const track = (name) => { if (window.umami) { window.umami.track(name); } };
 
-			function setStatusMode(mode) {
-				if (statusMode === mode || !initializing) {
-					return;
-				}
-				if (mode === 'hidden') {
-					statusOverlay.remove();
-					initializing = false;
-					return;
-				}
-				statusOverlay.style.visibility = 'visible';
-				statusProgress.style.visibility = mode === 'progress' ? 'visible' : 'hidden';
-				statusNotice.style.visibility = mode === 'notice' ? 'visible' : 'hidden';
-				statusMode = mode;
+			// ---- the game talks to the page through this (see Scripts/web_page.gd) ----
+			const drift = window.driftsim = {
+				target: 'modes',
+				open: null,             // filled in by the game once it is running
+				showLanding() {
+					landingUp = true;
+					landing.classList.add('show');
+					landing.inert = false;
+					if (scene) { scene.resume(); }
+					history.replaceState(null, '', location.pathname + location.search);
+				},
+			};
+
+			function hideLanding() {
+				landingUp = false;
+				landing.classList.remove('show');
+				landing.inert = true;
+				$('canvas').focus();
+				setTimeout(() => { if (scene && !landingUp) { scene.pause(); } }, 600);
 			}
 
-			function setStatusNotice(text, isError) {
-				statusNotice.textContent = text;
-				statusNotice.classList.toggle('error', !!isError);
+			function button(text, part) {
+				$('play-text').textContent = text;
+				$('play-bar').style.width = `${Math.round(part * 100)}%`;
+				$('play').classList.toggle('busy', state === 'loading');
 			}
 
-			function displayFailureNotice(err) {
+			function fail(err) {
 				console.error(err);
-				const msg = (err && err.message) ? err.message : String(err);
-				setStatusNotice(msg, true);
-				setStatusMode('notice');
-				initializing = false;
+				state = 'failed';
+				button('Try again', 0);
+				$('notice').textContent = `The sim could not start.\n${(err && err.message) || err}`;
 			}
 
-			const missing = Engine.getMissingFeatures({
-				threads: GODOT_THREADS_ENABLED,
-			});
-
-			if (missing.length !== 0) {
-				if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-					let serviceWorkerRegistrationPromise;
-					try {
-						serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-					} catch (err) {
-						serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-					}
-					Promise.race([
-						serviceWorkerRegistrationPromise.then((registration) => {
-							if (registration != null) {
-								return Promise.reject(new Error('Service worker already exists.'));
-							}
-							return registration;
-						}).then(() => engine.installServiceWorker()),
-						new Promise((resolve) => {
-							setTimeout(() => resolve(), 2000);
-						}),
-					]).then(() => {
-						window.location.reload();
-					}).catch((err) => {
-						console.error('Error while registering service worker:', err);
-					});
-				} else {
-					const missingMsg = 'This browser is missing something the sim needs:\n' + missing.join('\n');
-					displayFailureNotice(missingMsg);
+			function open(target) {
+				if (state === 'failed') { location.reload(); return; }
+				drift.target = target;
+				if (state === 'ready') {
+					if (drift.open) { drift.open(target); }
+					hideLanding();
+					return;
 				}
-			} else {
-				setStatusMode('progress');
+				if (state === 'loading') { return; }
+
+				const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+				if (missing.length) {
+					fail(new Error('This browser is missing something the sim needs:\n' + missing.join('\n')));
+					return;
+				}
+				state = 'loading';
+				button('Loading', 0);
 				engine.startGame({
-					'onProgress': function (current, total) {
-						if (current > 0 && total > 0) {
-							statusProgressInner.style.width = `${(current / total) * 100}%`;
-						} else {
-							statusProgressInner.style.width = '30%';
-						}
+					onProgress(current, total) {
+						if (state !== 'loading' || !(total > 0)) { return; }
+						const part = Math.min(1, current / total);
+						button(part < 1 ? `Loading ${Math.round(part * 100)}%` : 'Starting', part);
 					},
 				}).then(() => {
-					setStatusMode('hidden');
+					state = 'ready';
 					// lets analytics tell "opened the page" apart from "the sim finished loading"
-					if (window.umami) {
-						window.umami.track('sim-loaded');
-					}
-				}, displayFailureNotice);
+					track('sim-loaded');
+					// give the game a moment to draw its first screen behind the page
+					setTimeout(() => { hideLanding(); setTimeout(() => button('Play the sim', 0), 600); }, 250);
+				}, fail);
 			}
+
+			document.querySelectorAll('[data-open]').forEach((el) => {
+				el.addEventListener('click', () => { track('play-clicked'); open(el.dataset.open); });
+			});
+
+			// driftsim.app/#play and driftsim.app/#learn skip straight into the sim
+			const jump = { '#play': 'modes', '#learn': 'learn' }[location.hash];
+
+			// ---- moving blobs, unless the visitor asked their device for less motion ----
+			function say(html) {
+				line.classList.add('swap');
+				setTimeout(() => { line.innerHTML = html; line.classList.remove('swap'); }, 350);
+			}
+			const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const moving = calm ? Promise.resolve(null) : window.DriftScene.start({
+				canvas: $('scene'),
+				path: 'landing/',
+				onWin: (name) => say(`<b>${name}</b> took over. It was pure luck.`),
+				onStart: () => say(TAGLINE),
+			}).catch((err) => { console.warn('Showing the still picture instead:', err); return null; });
+
+			moving.then((s) => {
+				scene = s;
+				if (scene && !landingUp) { scene.pause(); }
+				// Download the sim quietly, so Play is quick. Skipped on data-saver.
+				const saving = navigator.connection && navigator.connection.saveData;
+				if (state === 'idle' && !saving) {
+					const exe = GODOT_CONFIG.executable;
+					Engine.load(exe, GODOT_CONFIG.fileSizes[`${exe}.wasm`]).catch(() => {});
+				}
+			});
+			if (jump) { open(jump); }
 		}());
 	</script>
 </body>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>DriftSim for teachers</title>
+	<meta name="description" content="Teach genetic drift with a free browser simulation: six guided lessons, four experiments, and a class activity.">
+	<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+	<link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+	<meta name="theme-color" content="#03204c">
+	<meta property="og:type" content="website">
+	<meta property="og:url" content="https://driftsim.app/teachers/">
+	<meta property="og:title" content="DriftSim for teachers">
+	<meta property="og:description" content="Teach genetic drift with a free browser simulation.">
+	<meta property="og:image" content="https://driftsim.app/driftsim-og-1200x630.png">
+	<script defer src="https://cloud.umami.is/script.js" data-website-id="33711a7b-4cff-49d4-964f-3a82e40e5e5c" data-domains="driftsim.app"></script>
+	<style>
+		@font-face { font-family: "Bagel Fat One"; src: url("../landing/bagel-fat-one.woff2") format("woff2"); font-display: swap; }
+		@font-face { font-family: "Nunito"; src: url("../landing/nunito.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; }
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #03204c; color: #e6f1ff; font: 500 18px/1.6 "Nunito", system-ui, sans-serif; }
+		a { color: #ffc85c; }
+		:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 8px; }
+		.wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+		header { position: relative; overflow: hidden; padding: 24px 0 clamp(215px, 27vw, 460px); background: linear-gradient(#032a66, #054a8c 70%); }
+		/* The picture hangs from the bottom edge so the words never sit on a blob. */
+		header::before { content: ""; position: absolute; left: 50%; bottom: -4vw; width: max(100%, 720px); aspect-ratio: 16 / 9; transform: translateX(-50%); background: url("../landing/still.webp") center / cover no-repeat; -webkit-mask: linear-gradient(transparent 4%, #000 42%); mask: linear-gradient(transparent 4%, #000 42%); }
+		header::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(transparent, #03204c); }
+		header > * { position: relative; z-index: 1; }
+		.top { display: flex; justify-content: space-between; align-items: center; }
+		.top a { color: #fff; text-decoration: none; font-weight: 800; }
+		.top .name { font: 400 26px "Bagel Fat One", sans-serif; }
+		h1, h2 { font-family: "Bagel Fat One", "Nunito", sans-serif; font-weight: 400; color: #fff; line-height: 1.1; text-wrap: balance; }
+		h1 { font-size: clamp(38px, 6vw, 68px); margin: 44px 0 12px; }
+		h2 { font-size: clamp(28px, 3.6vw, 38px); margin: 64px 0 14px; }
+		header p { font-size: 21px; font-weight: 700; max-width: 33em; margin: 0 0 26px; text-wrap: balance; }
+		p { max-width: 42em; }
+		.play { display: inline-block; font-weight: 850; font-size: 20px; padding: 15px 28px; border-radius: 18px; color: #2b1900; text-decoration: none; background: linear-gradient(#ffdc8a, #ffc04a 55%, #ffb02e); box-shadow: inset 0 2px 2px #fff6dc, 0 6px 0 #b8740f, 0 12px 22px #00143888; transition: transform .15s, box-shadow .15s; }
+		.play:hover { transform: translateY(-2px); }
+		.play:active { transform: translateY(5px); box-shadow: inset 0 2px 2px #fff6dc, 0 1px 0 #b8740f; }
+		table { width: 100%; border-collapse: collapse; margin: 18px 0 0; }
+		td { padding: 13px 14px 13px 0; border-top: 1px solid #ffffff26; vertical-align: top; }
+		td:first-child { width: 36%; color: #fff; font-weight: 800; }
+		h3 { color: #fff; font-size: 20px; font-weight: 850; margin: 34px 0 0; }
+		ol { padding: 0; margin: 22px 0 0; list-style: none; counter-reset: s; }
+		ol li { counter-increment: s; position: relative; padding: 0 0 22px 62px; max-width: 46em; }
+		ol li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 400 21px "Bagel Fat One", sans-serif; color: #fff; background: radial-gradient(circle at 35% 28%, #a9cdff, #3f7ff0 45%, #1b4fc4); box-shadow: inset 0 -4px 7px #0b2f8b; }
+		ol li:nth-child(3n+2)::before { background: radial-gradient(circle at 35% 28%, #b6f5bc, #3fbf58 45%, #1c8a38); box-shadow: inset 0 -4px 7px #0d5a21; }
+		ol li:nth-child(3n)::before { background: radial-gradient(circle at 35% 28%, #ffc0b8, #ec4a42 45%, #b81c25); box-shadow: inset 0 -4px 7px #7c0f16; }
+		b { color: #fff; }
+		footer { padding: 60px 0 70px; }
+		@media (max-width: 600px) { td, td:first-child { display: block; width: auto; } td { padding: 0 0 13px; border: 0; } td:first-child { padding: 13px 0 0; border-top: 1px solid #ffffff26; } }
+	</style>
+</head>
+<body>
+	<header>
+		<div class="wrap">
+			<div class="top"><a class="name" href="../">DriftSim</a><a href="../#learn">Learn section</a></div>
+			<h1>Teach genetic drift by letting it happen</h1>
+			<p>Students watch a small population change by pure chance, then explain why. It’s free, it runs in the browser, and nobody needs an account.</p>
+			<a class="play" href="../#play">Open the sim</a>
+		</div>
+	</header>
+	<main class="wrap">
+		<h2>What students get out of it</h2>
+		<p>The common mistake is thinking “blue won, so blue must have been better.” In DriftSim every color follows the same rules, and one still takes over. Run it again and a different color can win. That makes the difference between drift and natural selection something students see for themselves.</p>
+		<p>It fits the population genetics part of a biology course, including AP Biology Unit 7 (Topic&nbsp;7.4).</p>
+
+		<h2>A class activity to start with</h2>
+		<p>This uses Lesson 1, where red, green and blue all start with four blobs each.</p>
+		<ol>
+			<li><b>Predict.</b> Ask everyone to write down which color will win and why.</li>
+			<li><b>Run it.</b> Each student or pair runs Lesson 1 on their own device until one color takes over or time runs out.</li>
+			<li><b>Tally the winners on the board.</b> Same start, same rules, different winners across the room.</li>
+			<li><b>Ask what that means.</b> If one color had an advantage, what would the tally look like?</li>
+			<li><b>Compare with Lesson 6.</b> There, one color does have an advantage. Students can say what changed.</li>
+		</ol>
+
+		<h2>What’s inside</h2>
+		<h3>Six guided lessons</h3>
+		<p>Students guess first, run the simulation, then read what happened.</p>
+		<table>
+			<tr><td>1. Randomness</td><td>Does a color have to be better to take over?</td></tr>
+			<tr><td>2. The Long Shot</td><td>Can a rare color beat a common one on luck alone?</td></tr>
+			<tr><td>3. Small vs Large</td><td>Why does population size change how fast drift works?</td></tr>
+			<tr><td>4. Parallel Worlds</td><td>Same start, same rules. Same ending?</td></tr>
+			<tr><td>5. Gene Flow</td><td>What happens when two isolated groups start mixing?</td></tr>
+			<tr><td>6. Drift vs Selection</td><td>How is a real advantage different from pure luck?</td></tr>
+		</table>
+		<h3>Four hands-on experiments</h3>
+		<p>Students take a reading, trigger the event, and compare before and after.</p>
+		<table>
+			<tr><td>Bottleneck</td><td>If the population recovers, does its diversity recover too?</td></tr>
+			<tr><td>Founder Effect</td><td>How does a new population lose diversity when nobody dies?</td></tr>
+			<tr><td>Natural Disaster</td><td>Can something that ignores color still wipe out a color?</td></tr>
+			<tr><td>One Unlucky Death</td><td>How small can a drift step be and still change everything?</td></tr>
+		</table>
+		<h3>A sandbox</h3>
+		<p>Open-ended play with the same rules. Good for students who finish early or want to test their own question.</p>
+
+		<h2>Good to know</h2>
+		<table>
+			<tr><td>Devices</td><td>Any recent browser on a laptop or tablet. Phones work too, best held sideways.</td></tr>
+			<tr><td>First load</td><td>The sim is about a 10 MB download the first time. On slow school Wi&#8209;Fi, open it a few minutes early.</td></tr>
+			<tr><td>Privacy</td><td>No accounts and no names. The site counts visits without cookies.</td></tr>
+			<tr><td>Link to share</td><td><a href="../#play">driftsim.app/#play</a> opens the sim directly.</td></tr>
+		</table>
+	</main>
+	<footer class="wrap"><a class="play" href="../#play">Open the sim</a></footer>
+</body>
+</html>
