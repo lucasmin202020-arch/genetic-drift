@@ -115,7 +115,9 @@ func _build_modes() -> void:
 
 	var title := Look.title("Choose a mode", 46)
 	_centred(col, title)
-	var sub := Look.label("New here? Start with Lessons. There are ten, and they're short.", 17, Look.TEXT, 650)
+	var started := Course.done_in(Course.lessons()) + Course.done_in(Course.events()) > 0
+	var sub := Look.label("Welcome back! Your green ticks are where you left them." if started
+		else "New here? Start with Lessons. There are ten, and they're short.", 17, Look.TEXT, 650)
 	_centred(col, sub)
 	_gap(col, 14)
 

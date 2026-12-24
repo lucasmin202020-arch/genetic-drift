@@ -480,7 +480,7 @@ func _summary() -> Dictionary:
 		return {"title": "Everybody comes from founder %d!" % f, "picture": "tree",
 			"words": "Go back far enough and all the lines join in one blob.\n\nIt wasn't the only blob alive, and it wasn't the best one. The other seven families ran out of luck." + half}
 	return {"title": "%d of 8 families made it!" % n, "picture": "tree",
-		"words": "The other %d ended, one unlucky blob at a time. No founder was better than another.\n\nTheir lines would join too, further back than this run goes. In a small group that doesn't take long." % (FOUNDERS - n)}
+		"words": "The other %d ended, one unlucky blob at a time. No founder was better than another.\n\nThe families still here would join up too, further back than this run goes. In a small group that doesn't take long." % (FOUNDERS - n)}
 
 func _results() -> Array:
 	var box := LabUI.column(6)
@@ -512,7 +512,7 @@ func _facts() -> Array:
 		if people[id]["died"] < 0.0:
 			deep = maxi(deep, _mini.line_of(id).size() - 1)
 	return [["clock", LabUI.clock(sim_time), "run time"], ["egg", str(births), "babies born"],
-		["heart", str(deep), "parents back to a founder, on the longest line"], ["blob", "%d of 8" % families_left(), "families left"]]
+		["heart", str(deep), "parents in the longest line"], ["blob", "%d of 8" % families_left(), "families left"]]
 
 func finish(outcome: Dictionary) -> void:
 	super.finish(outcome)
