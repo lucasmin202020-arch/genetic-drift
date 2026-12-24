@@ -45,6 +45,7 @@ var offset := Vector2.ZERO    # drawn this far from where it really is, in sim p
 var grow := 1.0
 var burn := 0.0
 var crown := false            # wears a little gold crown
+var crown_drop := 0.0         # 1 = the crown is still falling, 0 = it's on
 var crown_data := PackedFloat32Array()
 var asleep := false           # eyes shut
 
@@ -117,8 +118,9 @@ func step(dt: float) -> bool:
 	var under := at + face.y * (_cu * r) - Vector3(0, lift, 0) - face.z * 6.0
 	shade_data = _row(face.scaled_local(Vector3(s, s, s)), under, Color(0, 0, 0, clampf(1.0 - grey * 0.8 - lift * 0.3, 0.0, 1.0)), Color.WHITE)
 	if crown:
+		crown_drop = move_toward(crown_drop, 0.0, dt * 1.9)
 		var c := r * 0.62
-		var top := at + face.y * (r * (1.18 + tall * 1.1 - _cu * 0.4)) + face.x * (tip.x * r * 0.8) + face.z * 0.6
+		var top := at + face.y * (r * (1.18 + tall * 1.1 - _cu * 0.4)) + face.x * (tip.x * r * 0.8) + face.z * 0.6 + face.y * crown_drop * crown_drop * 2.4
 		crown_data = _row(face.rotated(face.z, -tip.x * 0.8).scaled_local(Vector3(c, c, c)), top, Color(0, 0, 0, 1.0 - grey), Color.WHITE)
 	return true
 

@@ -28,6 +28,7 @@ var base_modulate: Color = Color.WHITE   # tint captured for the maturity glow
 # --- REPRODUCTION ---
 var reproduction_cooldown: float = 0.0
 var reproduction_cooldown_max: float = 2.0
+var can_breed: bool = true            # only "Only a Few Parents" ever turns this off
 
 # --- BIRTH ANIMATION ---
 var is_being_born: bool = true
@@ -199,6 +200,8 @@ func _try_reproduce(other) -> bool:
 	# --- MATURITY GATE: both parents must be adults ---
 	if not is_mature or not other.is_mature:
 		return false
+	if not can_breed or not other.can_breed:
+		return false
 	if reproduction_cooldown > 0:
 		return false
 	if other.reproduction_cooldown > 0:
@@ -223,7 +226,9 @@ func get_traits() -> Dictionary:
 	return {
 		"shape_trait": shape_trait,
 		"color_trait": color_trait,
-		"eye_count": eye_count
+		"eye_count": eye_count,
+		"id": get_meta("id", 0),
+		"pair": get_meta("pair", [])
 	}
 
 func apply_traits():

@@ -380,6 +380,19 @@ func freeze(on: bool) -> void:
 		if is_instance_valid(b):
 			b.set_physics_process(not on)
 
+# Turns blobs that could have a baby toward each other. Only for labs with so
+# few possible parents that they would hardly ever bump by accident. It never
+# looks at color.
+func seek_partners(list: Array) -> void:
+	var free := list.filter(func(b): return b.is_mature and b.can_breed and b.reproduction_cooldown <= 0.0)
+	for b in free:
+		var near = null
+		for o in free:
+			if o != b and (near == null or b.global_position.distance_to(o.global_position) < b.global_position.distance_to(near.global_position)):
+				near = o
+		if near:
+			b.direction = (near.global_position - b.global_position).normalized().rotated(randf_range(-0.35, 0.35))
+
 # Stops time for a moment, so a hand or a meteor can do its thing without
 # changing what happens in the run.
 func hold(on: bool) -> void:
