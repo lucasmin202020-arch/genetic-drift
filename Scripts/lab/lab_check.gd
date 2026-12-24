@@ -7,6 +7,8 @@ extends CanvasLayer
 #  answer has to be worked out and can't be read off the results page. Wrong
 #  picks can be tried again, and it can always be skipped.
 #
+#  review() asks several in a row, for the "Quick review" button in the menus.
+#
 #  A lab writes its question in _check():
 #    {"ask": words, "picks": [[picture or "", words], ...], "right": 1, "why": words}
 # ===========================================================================
@@ -20,6 +22,11 @@ var _mark: TextureRect
 var _row: HBoxContainer
 var _on: Button
 var _star: LearnSprite
+var head_words := "One quick question"
+var back_words := "Back"
+var first_try := false
+var _missed := false
+signal answered(right: bool)       # after the first pick
 
 static func open(host: Node, question: Dictionary, words: String, then: Callable) -> LabCheck:
 	var c := LabCheck.new()
@@ -30,6 +37,32 @@ static func open(host: Node, question: Dictionary, words: String, then: Callable
 	c.add_to_group("lab_overlay")
 	host.add_child(c)
 	return c
+
+static func review(host: Node, list: Array, at: int = 0, good: int = 0) -> void:
+	if at >= list.size():
+		_done(host, list.size(), good)
+		return
+	var c := LabCheck.new()
+	c.ask = list[at]
+	c.head_words = "Question %d of %d" % [at + 1, list.size()]
+	c.back_words = "Stop"
+	c.go_words = "Next question" if at < list.size() - 1 else "Finish"
+	c.go = func():
+		c.queue_free()
+		review(host, list, at + 1, good + int(c.first_try))
+	c.answered.connect(func(right: bool): Course.answered(list[at]["key"], right))
+	c.layer = 40
+	c.add_to_group("lab_overlay")
+	host.add_child(c)
+
+static func _done(host: Node, all: int, good: int) -> void:
+	var c := LabCheck.new()
+	c.head_words = "%d of %d on the first try" % [good, all]
+	c.ask = {"ask": ["Good practice! The ones you missed will come up first next time.", "All of them! Come back in a few days and see how much has stuck."][int(good == all)], "picks": [], "right": -1, "why": ""}
+	c.back_words = "Close"
+	c.layer = 40
+	c.add_to_group("lab_overlay")
+	host.add_child(c)
 
 func _ready() -> void:
 	var root := Control.new()
@@ -60,7 +93,7 @@ func _ready() -> void:
 	head.add_child(_star)
 	var words := LabUI.column(2)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_child(Look.title("One quick question", 34))
+	words.add_child(Look.title(head_words, 34))
 	words.add_child(LabUI.wrapped(str(ask["ask"]), 20, Look.WHITE, 800))
 	head.add_child(words)
 	page.add_child(head)
@@ -86,21 +119,29 @@ func _ready() -> void:
 	_why = LearnKit.rich("", 18, Look.TEXT, 700)
 	_row.add_child(_why)
 	_row.modulate.a = 0.0
-	page.add_child(_row)
+	if not ask["picks"].is_empty():
+		page.add_child(_row)
 
 	var foot := LabUI.row(12)
-	var back := LabUI.icon_button("back", "Back", "Back to the results", 17, 52)
+	var back := LabUI.icon_button("back", back_words, "", 17, 52)
 	back.pressed.connect(close)
 	foot.add_child(back)
 	foot.add_child(LabUI.spring())
 	_on = Look.button("Skip", Vector2(130, 52), 18)
 	_on.pressed.connect(func(): go.call())
-	foot.add_child(_on)
+	if go.is_valid():
+		foot.add_child(_on)
+	else:
+		_star.show_picture("trophy")
 	page.add_child(foot)
 	Look.play_in(self, [head] + _buttons + [foot])
 
 func _pick(k: int) -> void:
 	var right: bool = k == int(ask["right"])
+	if not _missed:
+		answered.emit(right)
+		first_try = right
+	_missed = true
 	_mark.texture = LabUI.icon("check" if right else "x")
 	_why.text = LearnKit._fill(("[b]Yes![/b] " + str(ask["why"])) if right else "Not that one. Think about it once more and try another.", 26).replace("[b]", "[b][color=#ffd27a]").replace("[/b]", "[/color][/b]")
 	_row.modulate.a = 0.0

@@ -48,7 +48,7 @@ const HUES := [
 const PICTURES := [["blob-r1", "blob-g1", "blob-b1"], ["blob-b1", "star-b1", "flower-b1"], ["blob-b1", "blob-b3"]]
 
 enum { INSPECT, SPAWN, METEOR, WALL, STIR }
-const TOOLS := ["Inspect", "Spawn", "Meteor", "Wall", "Stir"]
+const TOOLS := ["Inspect", "Spawn", "Meteor", "Fence", "Stir"]
 const WALL_T := 14.0
 const MAX_WALLS := 12
 const PAINT_GAP := 36.0
@@ -629,8 +629,9 @@ func _press(p: Vector2) -> void:
 		METEOR:
 			meteor(p, "Meteor")
 		WALL:
-			if walls.size() >= MAX_WALLS:
-				announce("That's all %d fences. Right-click one to take it down." % MAX_WALLS)
+			_wall_pressed = wall_near(p)
+			if walls.size() >= MAX_WALLS and _wall_pressed < 0:
+				announce("That's all %d fences. Click one to take it down." % MAX_WALLS)
 				return
 			wall_dragging = true
 			wall_start = snap_to_rim(p)
@@ -642,8 +643,10 @@ func _release(p: Vector2) -> void:
 	if tool == WALL and wall_dragging:
 		wall_dragging = false
 		var b := snap_to_rim(p)
-		if wall_start.distance_to(b) >= 24.0:
+		if wall_start.distance_to(b) >= 24.0 and walls.size() < MAX_WALLS:
 			add_wall(wall_start, b)
+		elif _wall_pressed >= 0 and _wall_pressed < walls.size():
+			remove_wall(_wall_pressed)   # a short click on a fence takes it down
 
 # ---------------------------------------------------------------------------
 #  TOOLS

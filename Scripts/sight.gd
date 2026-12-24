@@ -61,8 +61,8 @@ static func tone(file: String) -> Color:
 
 # The switch itself. `after` runs when it has been flipped.
 static func switch(after: Callable, high: float = 44.0) -> Button:
-	var b := LabUI.icon_button("target", "", "Red and green look alike to many people. This gives every color its own shape and a clearer shade.", 15, high)
-	b.icon = load("res://Graphics/Lab/eyeball.png")
+	var b := LabUI.icon_button("target", "Color-blind colors: off", "Red and green look alike to many people. This gives every color its own shape and a clearer shade.", 15, high)
+	b.icon = load("res://Graphics/Learn/star-g1.webp")
 	var say := func(): b.text = "Color-blind colors: %s" % ("on" if on() else "off")
 	say.call()
 	b.pressed.connect(func():

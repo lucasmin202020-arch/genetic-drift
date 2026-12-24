@@ -32,6 +32,29 @@ static func done(scene: String) -> void:
 	if not is_done(scene):
 		keep("done", scene.get_file().get_basename(), true)
 
+# --- pages of Learn that were read to the end, by their title ---
+static func is_read(page: String) -> bool:
+	return _file().get_value("read", page, false)
+
+static func read(page: String) -> void:
+	if not is_read(page):
+		keep("read", page, true)
+
+# Is there anything to forget?
+static func any_progress() -> bool:
+	for group in ["done", "read", "score", "goals", "review"]:
+		if _file().has_section(group):
+			return true
+	return false
+
+# For a shared computer: the next student starts fresh. Only the color-blind
+# switch stays.
+static func forget_all() -> void:
+	for group in _file().get_sections():
+		if group != "sight":
+			_file().erase_section(group)
+	_file().save(FILE)
+
 # --- anything else: scoreboards and switches ---
 static func recall(group: String, what: String, or_else):
 	var v = _file().get_value(group, what, or_else)

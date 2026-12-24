@@ -202,8 +202,31 @@ static func picture_card(art: String, heading: String, blurb: String, footer: St
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	words.add_child(b)
-	words.add_child(label(footer, 14, AMBER, 800))
+	var foot := label(footer, 14, AMBER, 800)
+	words.add_child(foot)
+	card.set_meta("footer", foot)
 	return card
+
+# A green tick on the corner of a card that is finished.
+static func badge(card: Control, on: bool) -> void:
+	var old := card.get_node_or_null("Badge")
+	if old:
+		old.visible = on
+		return
+	if not on:
+		return
+	var t := TextureRect.new()
+	t.name = "Badge"
+	t.texture = load("res://Graphics/Lab/i-check.png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	t.offset_left = -50
+	t.offset_right = -10
+	t.offset_top = 10
+	t.offset_bottom = 50
+	card.add_child(t)
 
 # Fade and grow a list of controls in, one after another.
 static func play_in(owner: Node, items: Array) -> void:

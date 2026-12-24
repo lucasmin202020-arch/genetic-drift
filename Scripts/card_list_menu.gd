@@ -23,6 +23,15 @@ func _title() -> String: return ""
 func _subtitle() -> String: return ""
 func _tag(_number: int) -> String: return ""
 func _entries() -> Array: return []
+func _in_order() -> bool: return false          # true: the first card that isn't done says "Up next"
+
+func _next_up() -> int:
+	if not _in_order() or Course.done_in(_entries()) == 0:
+		return 0
+	for i in range(_entries().size()):
+		if not Seen.is_done(_entries()[i]["scene"]):
+			return i + 1
+	return 0
 
 func _ready() -> void:
 	theme = Look.make_theme()
@@ -57,6 +66,7 @@ func _build_ui() -> void:
 	back.pressed.connect(func(): get_tree().change_scene_to_file(MENU_SCENE))
 	header.add_child(back)
 	header.add_child(Look.title(_title(), 44))
+	_add_progress(header)
 
 	var sub := Look.label(_subtitle(), 17, Look.TEXT, 600)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -86,6 +96,26 @@ func _build_ui() -> void:
 		cards.append(card)
 	Look.play_in(self, cards)
 
+# How far you are, and a few questions about what you have done so far.
+func _add_progress(header: HBoxContainer) -> void:
+	var list: Array = _entries().filter(func(e): return e["scene"] != "")
+	var n := Course.done_in(list)
+	header.add_child(LabUI.spring())
+	var line := VBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", -2)
+	var words := Look.label("All %d done!" % n if n == list.size() else "%d of %d done" % [n, list.size()], 15, Look.AMBER if n > 0 else Look.TEXT, 850)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_child(words)
+	line.add_child(ProgressDots.make(list, _in_order()))
+	header.add_child(line)
+	if Course.asked().size() >= Course.REVIEW_FROM:
+		var b := LabUI.icon_button("target", "Quick review", "A few questions about the lessons and events you have done", 16, 44)
+		b.icon = LearnKit.art("question")
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.pressed.connect(func(): LabCheck.review(self, Course.pick_review()))
+		header.add_child(b)
+
 func _make_card(data: Dictionary, number: int) -> Button:
 	var scene_path: String = data["scene"]
 	var roomy: bool = _entries().size() <= 4      # bigger cards, so the page never looks empty
@@ -112,7 +142,13 @@ func _make_card(data: Dictionary, number: int) -> Button:
 	words.add_theme_constant_override("separation", 3)
 	row.add_child(words)
 
-	words.add_child(Look.label(_tag(number) if scene_path != "" else "Coming soon", 15 if roomy else 14, Look.AMBER, 850))
+	var tag := _tag(number) if scene_path != "" else "Coming soon"
+	if scene_path != "" and Seen.is_done(scene_path):
+		tag += "  ·  Done"
+		Look.badge(card, true)
+	elif _next_up() == number:
+		tag += "  ·  Up next"
+	words.add_child(Look.label(tag, 15 if roomy else 14, Look.AMBER, 850))
 
 	var heading := Look.label(str(data["title"]), 24 if roomy else 20, Look.WHITE, 850)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

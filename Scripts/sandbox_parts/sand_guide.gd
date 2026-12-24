@@ -45,7 +45,7 @@ static func _tools(box) -> Array:
 static func _events() -> Array:
 	return [
 		LearnKit.rich("Events strike [b]at random[/b] or hit [b]a place[/b]. None of them can see a trait.", 19),
-		LearnKit.beside("meteor", "[b]Meteor.[/b] Lands on a random spot. Babies are born next to their parents, so families stand together and one hit can take a whole family.", true, 84),
+		LearnKit.beside("meteor", "[b]Meteor.[/b] Lands on a random spot and kills every blob standing there, whatever it looks like. In a small group, that can be the last one of its kind.", true, 84),
 		LearnKit.beside("twister", "[b]Tornado.[/b] Crosses the dish and picks up every blob it touches. About half die. The others land somewhere random, even past a fence, so it can mix groups that were apart.", true, 84),
 		LearnKit.beside("wave", "[b]Flood.[/b] Water comes in from one side and covers about half the dish. Whoever stands in it drowns.", true, 84),
 		LearnKit.beside("puddle-b", "[b]One blob down.[/b] One random blob dies. Even that shifts the shares a little.", true, 84),

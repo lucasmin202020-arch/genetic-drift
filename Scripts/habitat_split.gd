@@ -302,7 +302,7 @@ func _why() -> Array:
 			["dish-r dish-b", "After", "Two smaller groups, each with its own faster drift."],
 		], 104),
 		LearnKit.big("Splitting a group makes [b]two small ones[/b], and small groups drift fast."),
-		LearnKit.beside("cheetah", "Southern California's mountain lions live this. Freeways cut the hills around Los Angeles into pieces, and the lions trapped in the smallest pieces have some of the lowest genetic variety ever measured in their species. In December 2026 a huge wildlife bridge opened over the 101 freeway so they can meet again.", true, 150),
+		LearnKit.beside("puma", "Southern California's mountain lions live this. Freeways cut the hills around Los Angeles into pieces, and the lions trapped in the smallest pieces have some of the lowest genetic variety ever measured in their species. In December 2026 a huge wildlife bridge opened over the 101 freeway so they can meet again.", true, 150),
 		LearnKit.rich("If the split lasts long enough, the two sides collect so many differences that they can't have babies together anymore. That's one of the main ways new species begin.", 19),
 		LearnKit.beside("coin", "Drift isn't alone in real life. The two sides also get different mutations, and the places themselves may favor different traits.", true, 100),
 		LearnKit.heading("Read more"),

@@ -44,7 +44,13 @@ func _ready() -> void:
 	var out := LabUI.icon_button("back", lab._exit_name(), "Back to %s" % lab._exit_name(), 17, 44)
 	out.pressed.connect(lab.leave)
 	top.add_child(out)
+	if Seen.is_done(lab.scene_file_path):
+		top.add_child(LabUI.picture("check", 30))
+		var again := Look.label("Done before", 16, Color("a9efb2"), 850)
+		again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(again)
 	top.add_child(LabUI.spring())
+	top.add_child(Sight.switch(func(): lab.get_tree().reload_current_scene()))
 	var why := LabUI.icon_button("target", "About", "The whole story, and how to run it", 17, 44)
 	why.icon = LearnKit.art("question")
 	why.pressed.connect(lab.open_about)

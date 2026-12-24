@@ -19,7 +19,7 @@ const TOOL_SAYS := [
 	"Point at a blob to read about it. Click it and its card stays open. Looking never changes anything.",
 	"Click to drop a blob in, drag for a crowd. Newcomers like these are called [b]gene flow[/b].",
 	"Move the ring, then click. It hits whoever stands there and can't see any trait.",
-	"Drag to build a fence. Right-click one to take it down.",
+	"Drag to build a fence. Click one to take it down.",
 	"Click to blow a gust of air. Nobody gets hurt, it only changes who meets whom."]
 
 var box                              # the Sandbox

@@ -70,7 +70,7 @@ static func steps(box) -> Array:
 			"do": "Click in the dish 3 times.", "count": func(): return "%d of 3" % mini(3, box.spawned - kept["s"]),
 			"done": func(): return box.spawned - kept["s"] >= 3},
 		{"title": "Build a fence", "art": "blob-r1",
-			"words": "Blobs can't cross it, so each side drifts by itself. I picked the fence tool for you. A right-click takes a fence down.",
+			"words": "Blobs can't cross it, so each side drifts by itself. I picked the fence tool for you. Click a fence to take it down again.",
 			"look": func(): return DISH, "trace": [Vector2(423, 66), Vector2(423, 622)],
 			"start": func():
 				p.open_tab(0)

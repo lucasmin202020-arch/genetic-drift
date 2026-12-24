@@ -23,7 +23,7 @@ func blobs_age() -> bool: return false
 
 func _title() -> String: return "One Blob Down"
 func _question() -> String: return "How small can a step be and still change everything?"
-func _takeaway() -> String: return "One random death changes almost nothing. [b]Hundreds of them[/b] wipe out whole colors."
+func _takeaway() -> String: return "One random death changes almost nothing. [b]Dozens of them[/b] can wipe out a whole color."
 func _start_picture() -> String: return "puddle-r"
 func _check() -> Dictionary:
 	return {"ask": "One random death hardly changes a group. How can drift still wipe out a whole version?",
@@ -141,7 +141,7 @@ func _results() -> Array:
 		rows.append([LabUI.blob_picture(c, 32), str(died[c]), str(had_babies[c])])
 	var box := LabUI.column(2)
 	box.add_child(LabUI.table(["", "died", "had a baby"], rows, 17))
-	box.add_child(LabUI.wrapped("Deaths land fairly evenly. Somebody still wins.", 14, Look.DIM))
+	box.add_child(LabUI.wrapped("Common colors lose more blobs, but they have more babies too.", 14, Look.DIM))
 	return [LabCompare.between(before, shares_in(0), "", Look.WHITE, "Before", "Now"), box]
 
 func _how() -> Array:

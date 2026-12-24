@@ -221,8 +221,8 @@ func _why() -> Array:
 		LearnKit.story_founder(),
 		LearnKit.big("What the founders carry is [b]everything[/b] the new group will have."),
 		LearnKit.rich("In a bottleneck most of a group dies. Here nobody has to die. The old group is still there, so you can compare the two side by side.", 19),
-		LearnKit.beside("boat", "The Amish of Lancaster County, Pennsylvania, come from a small group of settlers. A rare gene that gives people extra fingers and toes is much more common there than elsewhere. In South Africa, Afrikaners have an unusually high rate of Huntington's disease, because a few of the first Dutch settlers happened to carry it.", true, 150),
-		LearnKit.rich("Nothing about either place made those genes useful. They were just on the boat.", 19),
+		LearnKit.beside("boat", "The Amish of Lancaster County, Pennsylvania, come from a small group of settlers. A rare gene that gives people extra fingers and toes is much more common there than elsewhere. One couple who arrived in 1744 happened to carry it, and their family grew with the community.", true, 150),
+		LearnKit.rich("Nothing about Pennsylvania made that gene useful. It was just on the boat.", 19),
 		LearnKit.heading("Read more"),
 		LearnKit.links([
 			["Berkeley: Bottlenecks and founder effects", "https://evolution.berkeley.edu/bottlenecks-and-founder-effects"],

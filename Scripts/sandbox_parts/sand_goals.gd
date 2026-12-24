@@ -4,7 +4,7 @@ extends RefCounted
 # ===========================================================================
 #  SAND GOALS
 #  Six optional things to try. Each one ticks itself off the moment it
-#  happens. Nothing to win, no score. They stay ticked until you leave.
+#  happens. Nothing to win, no score. They stay ticked for next time.
 #    do     what has to happen        how    how to make it likely
 #    saw    the drift idea you just watched, shown once it is done
 # ===========================================================================
@@ -38,7 +38,7 @@ const LIST := [
 const CELL := 20.0
 
 var box                              # the Sandbox
-var done: Dictionary = {}
+var done: Dictionary = kept()
 var picked := ""                     # the goal shown under the button
 var regions_old := true
 var _low: Array = []
@@ -55,6 +55,9 @@ func new_world() -> void:
 	_all_here = 0.0
 	regions_old = true
 
+static func kept() -> Dictionary:
+	return Seen.recall("goals", "done", {})
+
 func done_count() -> int:
 	return done.size()
 
@@ -68,6 +71,7 @@ func complete(id: String) -> void:
 	if done.has(id):
 		return
 	done[id] = true
+	Seen.keep("goals", "done", done)
 	var g := get_goal(id)
 	box.announce("Goal done: [b]%s![/b] %s" % [g["title"], g["saw"]], "trophy")
 	box.note("Goal done: %s" % g["title"])

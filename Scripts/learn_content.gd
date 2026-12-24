@@ -23,15 +23,17 @@ static func sections() -> Array:
 			"blurb": "Why colors rise and vanish by pure luck, and why that isn't the same as natural selection.",
 			"art": "theory.webp",
 			"entries": [
-				_e("", "The basic idea", _basic),
-				_e("", "Why it happens", _why),
-				_e("", "Taking over, dying out", _fixation),
-				_e("", "Why small groups swing", _size),
-				_e("", "Drift or selection?", _not_selection),
-				_e("", "Growing apart", _diverge),
-				_e("", "Mixing back together", _gene_flow),
-				_e("", "Crashes and founders", _crashes),
+				_e("", "The basic idea", _basic, "CoinFlip"),
+				_e("", "Why it happens", _why, "UnluckyDeath"),
+				_e("", "Taking over, dying out", _fixation, "LongShot"),
+				_e("", "Why small groups swing", _size, "SmallVsLarge"),
+				_e("", "Drift or selection?", _not_selection, "DriftVsSelection"),
+				_e("", "Growing apart", _diverge, "ParallelWorlds"),
+				_e("", "Mixing back together", _gene_flow, "GeneFlow"),
+				_e("", "Crashes and founders", _crashes, "Bottleneck"),
 				_e("", "Drift in real life", _real_life),
+				_e("", "True or myth?", _myths),
+				_e("", "Words to know", _word_cards),
 			],
 		},
 		{
@@ -51,29 +53,30 @@ static func sections() -> Array:
 			"blurb": "What happens in every lesson and event, what it teaches, and what to watch for.",
 			"art": "scenarios.webp",
 			"entries": [
-				_e("Lessons", "1  Pure Luck", _pure_luck),
-				_e("Lessons", "2  The Long Shot", _long_shot),
-				_e("Lessons", "3  Small vs Large", _small_large),
-				_e("Lessons", "4  Parallel Worlds", _parallel),
-				_e("Lessons", "5  Gene Flow", _gate),
-				_e("Lessons", "6  Drift vs Selection", _luck_or_edge),
-				_e("Lessons", "7  Only a Few Parents", _few_parents),
-				_e("Lessons", "8  Family Tree", _family_tree),
-				_e("Lessons", "9  Hidden Genes", _hidden_genes),
-				_e("Lessons", "10  Drift Detective", _detective),
-				_e("Drift Events", "Bottleneck", _bottleneck),
-				_e("Drift Events", "Founder Effect", _founder),
-				_e("Drift Events", "Natural Disaster", _disaster),
-				_e("Drift Events", "One Blob Down", _one_down),
-				_e("Drift Events", "Habitat Split", _split),
-				_e("Drift Events", "The New Color", _new_color),
-				_e("Sandbox", "Sandbox", _sandbox),
+				_e("Lessons", "1  Pure Luck", _pure_luck, "CoinFlip"),
+				_e("Lessons", "2  The Long Shot", _long_shot, "LongShot"),
+				_e("Lessons", "3  Small vs Large", _small_large, "SmallVsLarge"),
+				_e("Lessons", "4  Parallel Worlds", _parallel, "ParallelWorlds"),
+				_e("Lessons", "5  Gene Flow", _gate, "GeneFlow"),
+				_e("Lessons", "6  Drift vs Selection", _luck_or_edge, "DriftVsSelection"),
+				_e("Lessons", "7  Only a Few Parents", _few_parents, "FewParents"),
+				_e("Lessons", "8  Family Tree", _family_tree, "FamilyTree"),
+				_e("Lessons", "9  Hidden Genes", _hidden_genes, "HiddenGenes"),
+				_e("Lessons", "10  Drift Detective", _detective, "DriftDetective"),
+				_e("Drift Events", "Bottleneck", _bottleneck, "Bottleneck"),
+				_e("Drift Events", "Founder Effect", _founder, "FounderEffect"),
+				_e("Drift Events", "Natural Disaster", _disaster, "NaturalDisaster"),
+				_e("Drift Events", "One Blob Down", _one_down, "UnluckyDeath"),
+				_e("Drift Events", "Habitat Split", _split, "HabitatSplit"),
+				_e("Drift Events", "The New Color", _new_color, "NewColor"),
+				_e("Sandbox", "Sandbox", _sandbox, "Sandbox"),
 			],
 		},
 	]
 
-static func _e(group: String, title: String, page: Callable) -> Dictionary:
-	return {"group": group, "title": title, "page": page}
+# lab: the scene that shows it, for the button at the end of the page
+static func _e(group: String, title: String, page: Callable, lab: String = "") -> Dictionary:
+	return {"group": group, "title": title, "page": page, "lab": "" if lab == "" else "res://Scenes/%s.tscn" % lab}
 
 # ===========================================================================
 #  WHAT IS GENETIC DRIFT?
@@ -81,11 +84,12 @@ static func _e(group: String, title: String, page: Callable) -> Dictionary:
 static func _basic() -> Array:
 	return [
 		K.opener("The basic idea", "How can a color take over if it isn't better?", "blob-b2"),
-		K.text("Every blob carries a version of a trait, like being {r} red, {g} green or {b} blue. Scientists call each version an %s." % K.link("allele", WIKI + "Allele")),
+		K.text("Every blob has a [b]gene[/b] for color, and the gene comes in different versions: {r} red, {g} green or {b} blue. Scientists call each version an %s. A blob keeps its color for life. What changes is [b]the mix[/b], as blobs die and new ones are born." % K.link("allele", WIKI + "Allele")),
 		K.beside("bag", "Picture a bag of marbles. Grab a few without looking, then fill a new bag with copies of whatever you grabbed.\n\nNobody picked a favorite, but the new bag won't quite match the old one. Do it again and again, and the mix wanders."),
 		K.text("When the mix changes like that, by [b]pure chance[/b] and not because one version is better, it's called [b]genetic drift[/b]."),
+		K.beside("tree", "And a mix that changes from one generation to the next has a famous name: [b]evolution[/b]. Natural selection is one way it happens. Drift is another one, and it goes on in every group of living things.", false, 130),
 		K.chart_six(),
-		K.note("Six populations of 20 blobs. Each one starts half {b} and half {r}, and nothing steers them. Point at a line to follow it, or click to watch again."),
+		K.note("Six populations of 20 blobs. Each one starts half {b} and half {r}, and nothing steers them. Point at a line to follow it, or click to watch again. In the lab, a [b]generation[/b] takes about half a minute, because a blob lives about 32 seconds."),
 		K.text("A version that reaches 100% is [b]fixed[/b], which means everyone has it. A version that falls to 0% is [b]lost[/b]."),
 		K.heading("Three things to remember"),
 		K.trio([
@@ -93,8 +97,12 @@ static func _basic() -> Array:
 			["dish-b", "Small groups jump", "Fewer blobs means bigger swings."],
 			["crown", "It isn't selection", "Only selection cares which version works better."],
 		]),
+		K.note("To keep things simple, our blobs carry one copy of each gene. You carry two, and Lesson 9 shows what that changes."),
 		K.text("In this lab, color never helps or hurts a blob. (Lesson 6 breaks that rule on purpose, and one of the mysteries in Lesson 10 might too.) So when you see the colors change, you're watching drift."),
 		K.big("Every new generation is a [b]random sample[/b] of the last one. That's genetic drift."),
+		LearnQuiz.one("A dish goes from half red to mostly red, and nobody helped. What happened?",
+			["The blobs slowly turned red", "By luck, more red ones had babies", "Red ones were stronger"], 1,
+			"Blobs never change color. The [b]mix[/b] changed, because of who happened to have babies and who happened to die."),
 	]
 
 static func _why() -> Array:
@@ -115,6 +123,9 @@ static func _why() -> Array:
 			["hourglass", "Who's grown up in time", "Only adults have babies, and birth timing is random."],
 		]),
 		K.big("None of those steps ever [b]checks the color[/b]. That's what makes it drift."),
+		LearnQuiz.one("Half the parents are blue. They have ten babies. What's the best bet?",
+			["Exactly 5 blue", "Close to 5, but not exactly", "All 10 blue"], 1,
+			"Exactly five happens only about [b]1 time in 4[/b]. A small sample is almost always a bit off."),
 	]
 
 static func _fixation() -> Array:
@@ -129,6 +140,9 @@ static func _fixation() -> Array:
 		K.wheel(),
 		K.big("A color's chance of taking over is [b]its share right now[/b]."),
 		K.text("Being rare is a disadvantage, but it isn't hopeless. Try it in Lesson 2, The Long Shot."),
+		LearnQuiz.one("3 of the 12 blobs in a dish are green. What's the chance that green takes over?",
+			["None, it's too rare", "1 in 3", "1 in 4"], 2,
+			"3 out of 12 is [b]1 in 4[/b]. A color's chance is its share right now."),
 	]
 
 static func _size() -> Array:
@@ -144,6 +158,9 @@ static func _size() -> Array:
 		K.beside("cheetah", "That's why scientists worry about tiny animal populations, [b]even when every animal looks healthy[/b]. Each generation, a little more variety slips away by chance.", false),
 		K.heading("Alive isn't the same as breeding"),
 		K.beside("magnifier", "What really matters is roughly how many are [b]having babies[/b]. Scientists call that the %s.\n\nA herd of 1,000 where only 20 breed drifts about as fast as a herd of 20." % K.link("effective population size", WIKI + "Effective_population_size")),
+		LearnQuiz.one("Which herd drifts the fastest?",
+			["200 animals, all of them breed", "1,000 animals, 10 of them breed", "1,000 animals, 500 of them breed"], 1,
+			"Drift counts [b]parents[/b]. That big herd acts like a group of 10."),
 	]
 
 static func _not_selection() -> Array:
@@ -163,6 +180,9 @@ static func _not_selection() -> Array:
 		], 100),
 		K.text("In nature, both happen at the same time. In a small population, luck can drown out a small advantage. In a big one, even a tiny advantage usually pays off."),
 		K.big("One run can't tell you which it was. [b]Lots of runs[/b] can."),
+		LearnQuiz.one("One dish ends up all blue. What do you know for sure?",
+			["Blue was better", "Blue was lucky", "Not enough to say why"], 2,
+			"One run can't tell luck from an advantage. [b]Run it again[/b] and see if blue keeps winning."),
 	]
 
 static func _diverge() -> Array:
@@ -172,7 +192,11 @@ static func _diverge() -> Array:
 		K.nine_worlds(),
 		K.text("Nobody adapted to anything. It's like two people flipping coins in separate rooms: they won't get the same list of heads and tails."),
 		K.beside("lizard", "This is one reason animals on islands, in caves or on mountaintops can differ from their relatives next door, even when the habitats are alike. [b]Some of it is adaptation. Some of it is just drift.[/b]", false),
+		K.text("The wall itself isn't the drift. Drift goes on inside each group all the time. The wall only stops the two from mixing back together."),
 		K.big("One world's ending tells you nothing about what \"should\" happen. Look at [b]all nine[/b]."),
+		LearnQuiz.one("Two islands have the same weather and the same food. Their lizards still end up different. How?",
+			["They needed to be different", "Each island had its own luck", "That can't happen"], 1,
+			"Needing something doesn't change your genes. Each group drifted [b]its own way[/b]."),
 	]
 
 static func _gene_flow() -> Array:
@@ -180,14 +204,17 @@ static func _gene_flow() -> Array:
 		K.opener("Mixing back together", "Can anything stop two groups growing apart?", "gate-open", 140),
 		K.text("Yes: visitors. When animals move from one group to another and have babies there, their alleles move too. That's called [b]gene flow[/b]."),
 		K.chart_gate(),
-		K.note("How different two groups of 15 blobs are, averaged over 600 pairs of groups. A few blobs swap sides each generation while the gate is open."),
+		K.note("How different two groups of 15 blobs are, averaged over 600 pairs of groups. A few blobs swap sides each generation while the gate is open. Two groups of 15 never match exactly, even when they mix, so the line doesn't go down to 0%."),
 		K.trio([
 			["gate-shut", "Gate shut", "Each group drifts its own way, so they become more and more different."],
 			["gate-open", "Gate open", "Visitors mix the colors, so the two groups become alike again."],
 		], 112),
 		K.beside("blob-g1", "Gene flow can even [b]undo a loss[/b]. If green died out on one side, a single {g} visitor who has babies can bring it back."),
-		K.text("It takes surprisingly little. As a rule of thumb, about [b]one visitor per generation[/b] is enough to keep two groups from drifting completely apart. That's why barriers like oceans, rivers and mountains matter so much."),
+		K.text("It takes surprisingly little. As a rule of thumb, even [b]one visitor per generation[/b] can stop two groups from drifting completely apart, though real groups often need more. That's why barriers like oceans, rivers and mountains matter so much."),
 		K.big("Drift pulls groups apart. [b]Gene flow[/b] pulls them back together."),
+		LearnQuiz.one("Two groups of frogs are drifting apart. What slows that down?",
+			["A few frogs crossing each year", "A new road between them", "Fewer frogs on both sides"], 0,
+			"Visitors who have babies bring their genes along. A road or smaller groups would make them drift apart [b]faster[/b]."),
 	]
 
 static func _crashes() -> Array:
@@ -206,6 +233,10 @@ static func _crashes() -> Array:
 		K.chart_crash(),
 		K.note("The population climbs all the way back to 24. But every new blob comes from the same four survivors, and none of them was green."),
 		K.big("The [b]numbers[/b] come back. The lost [b]variety[/b] doesn't."),
+		K.beside("hourglass", "But drift doesn't wait for a disaster. It happens [b]every generation, in every group[/b], big or small. A crash just turns it up for a while.", true, 110),
+		LearnQuiz.one("10,000 fish live in a quiet lake. Nothing bad ever happens. Is there drift?",
+			["No, drift needs a disaster", "Yes, but it's slow", "Only if some fish leave"], 1,
+			"Every generation is a random sample of the last, so there's [b]always[/b] some drift. In a big group it's just slow."),
 	]
 
 static func _real_life() -> Array:
@@ -237,6 +268,57 @@ static func _real_life() -> Array:
 			["Founder effect", WIKI + "Founder_effect"],
 			["The Moran model", WIKI + "Moran_process"],
 		]),
+		LearnQuiz.one("There are more than 200,000 northern elephant seals now. Why is their variety still so low?",
+			["They all come from about 20 survivors", "Seals don't need variety", "People still hunt them"], 0,
+			"Every seal alive goes back to that tiny group. The numbers came back, but [b]lost versions didn't[/b]."),
+	]
+
+# The mix-ups that biology students really have, from a study of their answers
+# (Andrews and others, 2012: https://doi.org/10.1187/cbe.11-12-0107), plus a few
+# lines that are true, so "myth" isn't always the answer.
+static func _myths() -> Array:
+	return [
+		K.opener("True or myth?", "Can you spot the mix-ups?", "detective", 150),
+		K.text("Lots of college students get these wrong. Read each line, decide, then click. They come in a new order every time you open this page."),
+		LearnQuiz.myths([
+			["Animals drift because they need to adapt to a new place.", false, "Nothing about drift comes from a need. Needing something doesn't change anybody's genes. Drift is [b]chance[/b]."],
+			["Drift only happens after a disaster.", false, "It happens [b]every generation[/b]. A disaster just makes it stronger for a while."],
+			["Big populations drift too.", true, "They do, only [b]slowly[/b]. No group is so big that luck stops completely."],
+			["Drift is when animals move somewhere else.", false, "The word sounds like it! But moving genes between groups is [b]gene flow[/b]. Drift happens without anybody going anywhere."],
+			["Drift is a kind of evolution.", true, "Evolution means that a population's mix changes over the generations. Drift does that, and so does [b]natural selection[/b]."],
+			["Drift makes new versions of a gene.", false, "New versions come from [b]mutation[/b]. Drift only changes how common the versions are that already exist."],
+			["Drift can make a harmful version more common.", true, "Drift [b]can't see[/b] what helps and what hurts. In a small group, a bad version can get lucky."],
+			["If a version took over, it must have been better.", false, "It may just have been lucky. You'd have to see it win [b]again and again[/b] to know."],
+			["Two groups must be apart for drift to happen.", false, "Drift goes on inside [b]one single group[/b]. Being apart only means the two groups can't mix back together."],
+			["Drift usually lowers the variety inside a group.", true, "Versions get lost by luck, and drift never brings one back. [b]Small groups[/b] lose them fastest."],
+		]),
+		K.big("Drift is [b]chance[/b]. It isn't a need, a disaster, a journey or an improvement."),
+		K.note("Based on a study of real student answers."),
+		K.links([["Andrews and others, 2012", "https://doi.org/10.1187/cbe.11-12-0107"]]),
+	]
+
+static func _word_cards() -> Array:
+	return [
+		K.opener("Words to know", "Can you say it before you look?", "magnifier"),
+		K.text("Pick a card. Say what the word means, out loud or in your head, and [b]then[/b] click to check. Trying to remember is what makes it stick."),
+		LearnQuiz.cards([
+			["bead-b", "Gene", "A piece of DNA that affects a trait, such as color."],
+			["blob-r1", "Allele", "One version of a gene. Red, green and blue are alleles."],
+			["dish-mix", "Population", "A group that lives together and has babies together."],
+			["swirl", "Genetic drift", "A change in the mix of alleles by pure chance."],
+			["crown", "Natural selection", "A version spreads because it helps its owner live or have babies."],
+			["tree", "Evolution", "A population's mix of alleles changing over generations."],
+			["trophy", "Fixed", "Everybody has it. The allele is at 100%."],
+			["puddle-g", "Lost", "Nobody has it anymore. The allele is at 0%."],
+			["bag", "Sampling error", "A small random sample almost never matches the group it came from."],
+			["gate-open", "Gene flow", "Alleles move into a group when visitors have babies there."],
+			["blob-y1", "Mutation", "A copying mistake in DNA. It can make a new allele."],
+			["snow", "Bottleneck", "A population crashes, and only a few are left to breed."],
+			["boat", "Founder effect", "A few leave and start a new group with only what they brought."],
+			["blob-b1", "Effective population size", "How big a group acts when it drifts. It depends on who breeds."],
+			["peek-rb", "Recessive", "It only shows if you carry two copies. One copy stays hidden."],
+		]),
+		K.big("All of them out of your head? Then you know [b]the whole story[/b].", "trophy"),
 	]
 
 # ===========================================================================
@@ -245,12 +327,16 @@ static func _real_life() -> Array:
 static func _blobs() -> Array:
 	return [
 		K.opener("Meet the blobs", "Who lives in this lab?", "blob-g3"),
-		K.text("Each blob is one living thing in the population. It has three traits: a [b]color[/b], a [b]shape[/b], and [b]one or three eyes[/b]."),
+		K.text("Each blob is one living thing in the population. It has three traits: a [b]color[/b], a [b]shape[/b], and [b]one or three eyes[/b]. Each trait has its own gene."),
 		K.all_kinds(),
 		K.note("3 colors × 3 shapes × 2 kinds of eyes = 18 kinds of blob. Click one!"),
 		K.big("None of it matters. No color, shape or eye count [b]lives longer or has more babies[/b].", "coin"),
 		K.text("That's on purpose. If looks don't matter, then every change you see comes from chance. (Lesson 6 is the big exception, and Lesson 10 may hide one too.)"),
 		K.beside("magnifier", "The lessons and Drift Events only keep track of [b]color[/b], because one thing is easier to follow than three. The Sandbox tracks all three, and each one drifts on its own.", false),
+		K.beside("blob-g2", "Seen a blob with [b]two[/b] eyes? Those are the guides. They talk to you in Learn and in the lab, but they never live in a dish."),
+		LearnQuiz.one("A blob has three eyes. What does that help with?",
+			["Seeing further", "Nothing", "Finding a partner"], 1,
+			"Nothing at all. If looks don't matter, every change you see has to be [b]chance[/b]."),
 	]
 
 static func _life() -> Array:
@@ -272,6 +358,9 @@ static func _life() -> Array:
 			["meteor", "No predators", "Being better at hiding would be selection too."],
 			["dropper", "No mutation", "New colors would keep popping up. (One event, The New Color, tries it out.)"],
 		]),
+		LearnQuiz.one("A {r} and a {b} have a baby. What color will it be?",
+			["Purple", "Red or blue, a coin flip", "Whichever color is more common"], 1,
+			"The baby copies [b]one[/b] of its two parents, and the coin doesn't care which color is ahead."),
 	]
 
 static func _tracker() -> Array:
@@ -286,6 +375,9 @@ static func _tracker() -> Array:
 			["puddle-g", "A bar hits 0%", "That color is lost."],
 		]),
 		K.beside("meteor", "After an event, the panel puts [b]before[/b] and [b]after[/b] next to each other, so you see what that one moment changed. That way you can tell a sudden hit from the slow everyday wobble.", false),
+		LearnQuiz.one("Green's bar just hit 0%. Nobody new comes in. When will green be back?",
+			["Never", "After a few more generations", "When the other bars get smaller"], 0,
+			"No green parents means no green babies. [b]Lost is lost[/b], unless a visitor or a mutation brings it back."),
 	]
 
 static func _speed() -> Array:
@@ -293,9 +385,10 @@ static func _speed() -> Array:
 		K.opener("Speed and controls", "Can I make it go faster?", "rocket"),
 		K.trio([
 			["snail", "Slow it down", "Good for watching one blob closely."],
-			["rocket", "Speed it up", "Good for finding out who takes over."],
+			["rocket", "Speed it up", "Up to twice as fast in the lessons, 3 times in the Sandbox."],
 		], 118),
-		K.text("The speed slider only changes [b]how fast time passes[/b]. It never helps any color. In the Sandbox it goes all the way up to 3 times as fast, and the [b]−[/b] and [b]+[/b] keys work too."),
+		K.text("The speed slider only changes [b]how fast time passes[/b]. It never helps any color. In the Sandbox, the [b]−[/b] and [b]+[/b] keys work too."),
+		K.beside("rocket", "Some lessons need a winner. If time runs out before a color has taken over, the dish [b]fast-forwards[/b] by itself until one has. Same rules, just quicker.", true, 110),
 		K.beside("hourglass", "Need a moment? The pause button or the [b]space bar[/b] stops everything, in every lab. Click any blob to find out more about it.", false),
 		K.big("Before you press anything, [b]write down the numbers[/b]. Then compare.", "magnifier"),
 		K.text("Drift Events save the before and after for you. In the Sandbox, the Events tab keeps the last one for you."),
@@ -320,7 +413,7 @@ static func _pure_luck() -> Array:
 		K.trio([["blob-r1", "4 red", ""], ["blob-g1", "4 green", ""], ["blob-b1", "4 blue", ""]], 84),
 		K.text("One dish, 12 blobs, room for 16. No color gets any help."),
 		K.heading("What you'll see"),
-		K.text("The blobs grow up, bump into each other and have babies. The graph wobbles. One color drops out, then another, until one has everything. Next time, the winner may be different."),
+		K.text("The blobs grow up, bump into each other and have babies. The graph wobbles. One color drops out, then another, until one has everything. Next time, the winner may be different. If nobody has won after three minutes, the dish fast-forwards to the end."),
 		K.chart_lesson_one(),
 		K.note("One example with 12 blobs. Blue took over here, but green or red could have."),
 		K.big("A color doesn't need to be better to take over. [b]Chance is enough.[/b]"),
@@ -341,7 +434,7 @@ static func _long_shot() -> Array:
 		K.text("Blue usually wins, and it looks like it was always going to. But every so often a rare color takes over instead. Nothing was different about that run. It was just that color's lucky day."),
 		K.wheel(),
 		K.big("Your chance of taking over is [b]your share at the start[/b]."),
-		K.beside("magnifier", "[b]Watch for[/b] how the scoreboard changes. After 10 runs it can be way off. After 30 it should be closer to 67, 17 and 17. A few runs are a small sample, so they jump around too!", true, 118),
+		K.beside("magnifier", "[b]Watch for[/b] how the scoreboard changes. After 10 runs it can be way off. After 30 it should be closer to 67, 17 and 17. A few runs are a small sample, so they jump around too! No time for 30 runs? The results page has a button that does 20 quick ones for you.", true, 118),
 		K.chat([
 			["blob-g2", "Green won! It must have a secret power."],
 			["blob-b2", "A 1 in 6 chance happens about one time in six. This was it!"],
@@ -558,7 +651,7 @@ static func _disaster() -> Array:
 		K.heading("What you do"),
 		K.text("Aim a danger zone anywhere in the dish, then click to strike. Every blob inside it dies. The survivors breed back, and you can strike again."),
 		K.story_disaster(),
-		K.note("Babies are born next to their parents, so blobs of the same color end up in clumps."),
+		K.note("Six families start out side by side, and babies stay near their parents. So colors stand in clumps."),
 		K.text("The disaster has no idea what red is. But it hit the spot where most of the {r} happened to live, so red took most of the damage."),
 		K.big("It hit a [b]place[/b], not a color. The mix changed anyway."),
 		K.beside("magnifier", "[b]Watch for[/b] the count inside the zone as you move it around. Try hitting a mixed area, then a clump, and compare.", true, 118),
@@ -641,13 +734,13 @@ static func _sandbox() -> Array:
 			["meteor", "Meteor", "Aim it and strike a spot."],
 		], 88),
 		K.trio([
-			["bricks", "Wall", "Drag to build a fence. Right-click to take it down."],
+			["bricks", "Fence", "Drag to build one. Click a fence to take it down."],
 			["swirl", "Stir", "A gust that scatters blobs and breaks up clumps."],
 		], 88),
 		K.note("Keys 1 to 5 switch tools."),
 		K.heading("Three disasters"),
 		K.trio([
-			["meteor", "Meteor", "Hits one spot. Clumps of one color are in real trouble."],
+			["meteor", "Meteor", "Hits one spot. Whoever stands there is gone."],
 			["twister", "Tornado", "Carries blobs off. Some die, and the rest land somewhere new, even over a fence."],
 			["wave", "Flood", "Covers one side. Only the blobs on dry ground live."],
 		], 104),

@@ -23,7 +23,7 @@ const ACTS := {
 	"dropper": ["", "drop", "7fd0ff"], "bag": ["shake", "drop", "7fb2ff"],
 	"boat": ["sway", "drop", "9bdcff"], "bricks": ["shake", "dust", "e8c9a8"],
 	"gate-open": ["", "spark", "ffd873"], "gate-shut": ["shake", "dust", "cfe3ff"],
-	"cheetah": ["dash", "dash", "ffffff"], "snail": ["", "ring", "bfe6ff"],
+	"cheetah": ["dash", "dash", "ffffff"], "puma": ["dash", "dash", "ffffff"], "snail": ["", "ring", "bfe6ff"],
 	"seal": ["hop", "drop", "9bdcff"], "lizard": ["dash", "dust", "e8c9a8"],
 	"bull": ["shake", "dust", "e8c9a8"], "tiger": ["dash", "dust", "ffffff"],
 	"fly": ["hop", "dash", "ffffff"], "tree": ["sway", "drop", "7fe08a"],

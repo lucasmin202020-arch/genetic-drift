@@ -49,6 +49,7 @@ var content_scroll: ScrollContainer
 var current_section: int = -1
 var current_entry: int = -1
 var sidebar_buttons: Array = []
+var _open_for := 0.0             # seconds this page has been open
 
 var hub_cards: Array = []
 var hub_title: Label
@@ -170,11 +171,19 @@ func _build_hub() -> void:
 
 func _make_hub_card(index: int) -> Button:
 	var sec: Dictionary = SECTIONS[index]
-	var entries: Array = sec["entries"]
 	var card := Look.picture_card(str(sec["art"]), str(sec["title"]), str(sec["blurb"]),
-		"%d topics  ·  Open  →" % entries.size(), Vector2(342, 318), _open_section.bind(index))
+		"", Vector2(342, 318), _open_section.bind(index))
 	hub_cards.append(card)
 	return card
+
+# "4 of 11 read" under every card, and a tick once it's all of them.
+func _refresh_hub() -> void:
+	for i in range(hub_cards.size()):
+		var entries: Array = SECTIONS[i]["entries"]
+		var n := entries.filter(func(e): return Seen.is_read(str(e["title"]))).size()
+		var foot: Label = hub_cards[i].get_meta("footer")
+		foot.text = "%d topics  ·  Open  →" % entries.size() if n == 0 else ("All %d read  ·  Open  →" % n if n == entries.size() else "%d of %d read  ·  Open  →" % [n, entries.size()])
+		Look.badge(hub_cards[i], n == entries.size())
 
 # ---------------------------------------------------------------------------
 #  PAGE (sidebar + content)
@@ -275,6 +284,7 @@ func _panel_style(bg: Color) -> StyleBoxFlat:
 #  NAVIGATION
 # ---------------------------------------------------------------------------
 func _show_hub() -> void:
+	_refresh_hub()
 	hub.visible = true
 	page.visible = false
 	Look.play_in(self, [hub_title, hub_sub] + hub_cards)
@@ -324,9 +334,34 @@ func _build_sidebar(sec: Dictionary) -> void:
 		b.pressed.connect(_select_entry.bind(i))
 		b.mouse_entered.connect(_side_nudge.bind(b, true))
 		b.mouse_exited.connect(_side_nudge.bind(b, false))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_theme_constant_override("icon_max_width", 20)
 		sidebar_box.add_child(b)
 		sidebar_buttons.append(b)
+		_show_tick(i, str(e["title"]))
 	_refresh_sidebar_styles()
+
+func _show_tick(i: int, title: String) -> void:
+	var b: Button = sidebar_buttons[i]
+	b.icon = LabUI.icon("check") if Seen.is_read(title) else null
+	b.tooltip_text = "Read" if b.icon else ""
+
+# A page counts as read once its end has been on the screen, or when the reader
+# moves on with the button at the bottom.
+func _process(_delta: float) -> void:
+	if not page.visible or current_entry < 0:
+		return
+	_open_for += _delta / maxf(Engine.time_scale, 0.01)
+	var bar := content_scroll.get_v_scroll_bar()
+	if _open_for > 1.5 and bar.value + bar.page >= bar.max_value - 90.0:
+		_mark_read()
+
+func _mark_read() -> void:
+	var title := str(SECTIONS[current_section]["entries"][current_entry]["title"])
+	if not Seen.is_read(title):
+		Seen.read(title)
+		_show_tick(current_entry, title)
+		FxBits.burst(sidebar_buttons[current_entry], sidebar_buttons[current_entry].size * Vector2(0.92, 0.5), "spark", Color("8fe59a"), 30.0)
 
 func _side_nudge(b: Button, on: bool) -> void:
 	b.pivot_offset = Vector2(0.0, b.size.y * 0.5)
@@ -364,6 +399,7 @@ func _select_entry(index: int) -> void:
 	var entries: Array = sec["entries"]
 	index = clamp(index, 0, entries.size() - 1)
 	current_entry = index
+	_open_for = 0.0
 	_refresh_sidebar_styles()
 
 	for child in content_box.get_children():
@@ -374,6 +410,8 @@ func _select_entry(index: int) -> void:
 	for piece in maker.call():
 		content_box.add_child(piece)
 
+	if str(e["lab"]) != "" and not overlay_mode:
+		content_box.add_child(_lab_button(str(e["lab"]), str(e["group"]) != ""))
 	_add_prev_next(entries, index)
 	content_scroll.scroll_vertical = 0
 	# stagger the blocks in
@@ -386,6 +424,24 @@ func _select_entry(index: int) -> void:
 		ctl.modulate.a = 0.0
 		tw.tween_property(ctl, "modulate:a", 1.0, 0.28).set_delay(0.035 * float(i))
 		i += 1
+
+# Reading is only half of it: every page leads to the lab that shows it.
+func _lab_button(scene: String, is_guide: bool) -> Control:
+	var words := "Open the Sandbox"
+	for part in [[Course.lessons(), "Lesson %d"], [Course.events(), ""]]:
+		for i in range(part[0].size()):
+			if part[0][i]["scene"] == scene:
+				words = str(part[0][i]["title"])
+				if part[1] != "" and not is_guide:
+					words = (part[1] % (i + 1)) + ", " + words
+				words = ("Open %s" if is_guide else "See it happen: %s") % words
+	var b := LabUI.icon_button("play", words, "", 18, 52)
+	b.pressed.connect(func():
+		_mark_read()
+		_go(scene))
+	var mid := CenterContainer.new()
+	mid.add_child(b)
+	return mid
 
 func _add_prev_next(entries: Array, index: int) -> void:
 	var sep := HSeparator.new()
@@ -409,11 +465,15 @@ func _add_prev_next(entries: Array, index: int) -> void:
 	if index < entries.size() - 1:
 		var next_e: Dictionary = entries[index + 1]
 		var nb := _make_button(str(next_e["title"]) + "  →", Vector2(0, 46), 17, true)
-		nb.pressed.connect(_select_entry.bind(index + 1))
+		nb.pressed.connect(func():
+			_mark_read()
+			_select_entry(index + 1))
 		row.add_child(nb)
 	else:
 		var hb := _make_button("Back to sections  →", Vector2(0, 46), 17, true)
-		hb.pressed.connect(_show_hub)
+		hb.pressed.connect(func():
+			_mark_read()
+			_show_hub())
 		row.add_child(hb)
 
 # ---------------------------------------------------------------------------

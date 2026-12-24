@@ -78,3 +78,4 @@ func _title() -> String: return "Lessons"
 func _subtitle() -> String: return "Ten guided lessons, in order. Guess first, run the lab, then find out what happened and why."
 func _tag(number: int) -> String: return "Lesson %d" % number
 func _entries() -> Array: return PRESETS
+func _in_order() -> bool: return true

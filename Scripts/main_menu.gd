@@ -124,18 +124,72 @@ func _build_modes() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(row)
 	var cards: Array = [
-		Look.picture_card("presets.webp", "Lessons", "Ten guided lessons. Predict, run, then read what happened.", "L1 – L10  ·  Start here  →", CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
-		Look.picture_card("events.webp", "Drift Events", "Six experiments. Take a reading, fire the event, compare.", "6 events  ·  Hands-on  →", CARD_SIZE, _go.bind(EVENTS_MENU_SCENE)),
-		Look.picture_card("sandbox.webp", "Sandbox", "Your own lab. Paint blobs, drop meteors, build walls, set the rules.", "Free play  ·  Goals  →", CARD_SIZE, _go.bind(PLAYGROUND_SCENE)),
+		Look.picture_card("presets.webp", "Lessons", "Ten guided lessons. Predict, run, then read what happened.", _so_far(Course.lessons(), "10 lessons  ·  Start here  →", "Carry on"), CARD_SIZE, _go.bind(PRESET_MENU_SCENE)),
+		Look.picture_card("events.webp", "Drift Events", "Six experiments. Take a reading, fire the event, compare.", _so_far(Course.events(), "6 events  ·  Hands-on  →", "Carry on"), CARD_SIZE, _go.bind(EVENTS_MENU_SCENE)),
+		Look.picture_card("sandbox.webp", "Sandbox", "Your own lab. Paint blobs, drop meteors, build fences, set the rules.", _goals_so_far(), CARD_SIZE, _go.bind(PLAYGROUND_SCENE)),
 	]
 	for c in cards:
 		row.add_child(c)
 	_gap(col, 14)
 
-	var learn := Look.button("Learn  ·  theory and how-tos  →", Vector2(340, 54), 18)
+	var learn := Look.button("Learn  ·  %s  →" % _pages_so_far(), Vector2(340, 54), 18)
 	learn.pressed.connect(func(): _go(INFO_MENU_SCENE))
 	_centred(col, learn)
+	for i in range(2):
+		var list: Array = [Course.lessons(), Course.events()][i]
+		Look.badge(cards[i], Course.done_in(list) == list.size())
+
+	var sight := Sight.switch(func(): pass)
+	modes.add_child(sight)
+	sight.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+	sight.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	sight.position.y = 18
+	sight.offset_right = -20
+	if Seen.any_progress():
+		_add_forget()
 	_mode_items = [title, sub] + cards + [learn]
+
+static func _so_far(list: Array, fresh: String, go: String) -> String:
+	var n := Course.done_in(list)
+	if n == 0:
+		return fresh
+	return "All %d done  ·  Play again  →" % n if n == list.size() else "%d of %d done  ·  %s  →" % [n, list.size(), go]
+
+static func _pages_so_far() -> String:
+	var all := 0
+	var n := 0
+	for section in LearnContent.sections():
+		for e in section["entries"]:
+			all += 1
+			n += int(Seen.is_read(str(e["title"])))
+	return "%d of %d pages read" % [n, all] if n > 0 else "theory and how-tos"
+
+static func _goals_so_far() -> String:
+	var n: int = SandGoals.kept().size()
+	return "Free play  ·  %d of %d goals done  →" % [n, SandGoals.LIST.size()] if n > 0 else "Free play  ·  Goals  →"
+
+# On a shared computer the next student can start fresh. It asks once more,
+# because it can't be undone.
+func _add_forget() -> void:
+	var b := Look.button("Clear my progress", Vector2(0, 38), 14)
+	b.tooltip_text = "Forget the finished lessons, read pages and scoreboards on this device"
+	modes.add_child(b)
+	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE)
+	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	b.position.x = 20
+	b.offset_bottom = -16
+	var sure := [false]
+	b.pressed.connect(func():
+		if sure[0]:
+			Seen.forget_all()
+			get_tree().reload_current_scene()
+			return
+		sure[0] = true
+		b.text = "Clear everything? Click again"
+		get_tree().create_timer(4.0).timeout.connect(func():
+			if is_instance_valid(b):
+				sure[0] = false
+				b.text = "Clear my progress"))
 
 # ---------------------------------------------------------------------------
 #  SWITCHING PAGES

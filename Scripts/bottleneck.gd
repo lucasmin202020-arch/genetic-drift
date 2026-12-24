@@ -123,10 +123,10 @@ func _how() -> Array:
 
 func _why() -> Array:
 	return [
-		LearnKit.rich("A [b]bottleneck[/b] is drift at its most extreme. A fire, a drought, a disease or hunting kills most of a population in a short time. Those who live aren't better. They're a small random sample, and a small sample can't carry everything.", 19),
+		LearnKit.rich("A [b]bottleneck[/b] is drift at its most extreme. Something kills most of a population in a short time: a fire, a cold winter, hunting. When it strikes at random, those who live aren't better. They're a small random sample, and a small sample can't carry everything.", 19),
 		LearnKit.chart_crash(),
 		LearnKit.big("From then on, the survivors' mix [b]is[/b] the population's mix."),
-		LearnKit.beside("seal", "Northern elephant seals were hunted until only about 20 were left in the 1890s. Now there are well over 100,000, but they are still far less varied than southern elephant seals, which were never hunted that hard. The numbers came back. The variety didn't.", true, 150),
+		LearnKit.beside("seal", "Northern elephant seals were hunted until only about 20 were left in the 1890s. Now there are more than 200,000, but they are still far less varied than southern elephant seals, which were never hunted that hard. The numbers came back. The variety didn't.", true, 150),
 		LearnKit.rich("Two things make it worse: fewer survivors, and being hit again. Even a useful version of a gene can be lost this way.", 19),
 		LearnKit.heading("Read more"),
 		LearnKit.links([
