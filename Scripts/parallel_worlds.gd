@@ -1,536 +1,276 @@
-extends MultiPen
+extends DriftLab
 
-# ===========================================================================
-#  PRESET: PARALLEL WORLDS
-#
-#  Nine tiny populations, in a 3x3 grid, each starting from EXACTLY the same
-#  mix (2 red, 2 green, 2 blue). They run at the same time, sealed off from
-#  each other.
-#
-#  THE LESSON: identical starting conditions do not produce identical
-#  outcomes. Some worlds end up red, some green, some blue. Nothing about
-#  the setup predicts which. That unpredictability IS drift — and it's also
-#  why two isolated populations of the same species slowly become different
-#  from one another.
-#
-#  The stacked frequency bar each world draws along its bottom edge now lives
-#  in MultiPen, so every pen in every preset has one. This script only adds
-#  what's specific to Parallel Worlds: the border turning the winner's colour,
-#  the FIXED / EMPTY tag, and the veil over a settled world.
-#
-#  SETUP:
-#    1. Open CoinFlip.tscn -> Scene -> "Save Scene As..." -> ParallelWorlds.tscn
-#    2. Select the ROOT node of the NEW scene (check the tab!)
-#    3. Clear coin_flip.gd, attach parallel_worlds.gd.
-#    4. Confirm Blob Scene + the 5 textures are assigned. Save at once.
-# ===========================================================================
+# LESSON 4: PARALLEL WORLDS
+# Nine sealed dishes with exactly the same start. A dish that settles on one
+# color goes to sleep, and its label says who won.
 
 const WORLDS := 9
-const PER_WORLD := 6              # starting blobs: 2 of each colour
-# The cap sits ABOVE the starting count on purpose. If a pen starts full,
-# no baby can be born until somebody dies — which is a whole lifespan of
-# nothing happening right after the blobs mature. The headroom means births
-# begin the moment everyone is an adult.
-const WORLD_CAP := 9
-const GRID_COLS := 3
-const GRID_ROWS := 3
-const CELL_GAP_X := 26.0
-const CELL_GAP_Y := 34.0          # extra room for each world's name plate
 
-# Cross-run tally, kept for the whole session.
-static var run_wins: Array = [0, 0, 0]
-static var run_unresolved: int = 0
-static var runs_played: int = 0
+# Kept for the whole visit.
+static var wins: Array = [0, 0, 0]
+static var unsettled := 0
+static var runs := 0
 
-# --- this run ---
-var fixed_flash: Array = []       # seconds of highlight left, per world
-var pen_frozen: Array = []        # a settled world stops running entirely
-var first_fix_shown: bool = false
-var half_fix_shown: bool = false
+var _tapes: Array = []
+var _strips: Array = []
+var _rings: DishRings
+var _progress: Label
+var _tally: Array = []
+var _all_time: Array = []
+var _first_said := false
+var _half_said := false
 
-# --- panel widgets ---
-var lbl_progress: Label
-var tally_rows: Array = []
-var lbl_alltime: Label
-var alltime_rows: Array = []
+func _plan() -> void:
+	dishes = []
+	for row in range(3):
+		for col in range(3):
+			var at := Vector2(147 + col * 276, 150 + row * 197)
+			dishes.append(LabDish.round_dish(at, 114).holds(9, [2, 2, 2]))
+	young_scale = 0.055
+	adult_scale = 0.08
+	lifespan = 26.0
+	time_limit = 170.0
+	wide_title = true
 
-func _ready():
-	pen_caps = []
-	pen_start_mix = []
-	pen_titles = []
-	pen_accents = []
-	for i in range(WORLDS):
-		pen_caps.append(WORLD_CAP)
-		pen_start_mix.append([2, 2, 2])
-		pen_titles.append("World %d" % (i + 1))
-		pen_accents.append(Color(0.52, 0.55, 0.66))
-	blob_spawn_scale = 0.055
-	blob_mature_scale = 0.08
-	pen_title_size = 13
-	p_lifespan = 26.0
-	p_time_cap = 170.0
-	p_speed_index = 3
-	super._ready()
+func _title() -> String: return "Parallel Worlds"
+func _question() -> String: return "Same start, same rules. Same ending?"
+func _takeaway() -> String: return "Groups that are kept apart [b]grow apart[/b], even with the same start."
+func _start_picture() -> String: return "dish-mix"
 
-func _on_run_reset():
-	fixed_flash = []
-	pen_frozen = []
-	for i in range(WORLDS):
-		fixed_flash.append(0.0)
-		pen_frozen.append(false)
-	first_fix_shown = false
-	half_fix_shown = false
-
-# ---------------------------------------------------------------------------
-#  LAYOUT — a 3x3 grid of equal cells, separated by plain air gaps
-# ---------------------------------------------------------------------------
-func _layout_pens() -> Array:
-	var cell_w: float = (lab_rect.size.x - CELL_GAP_X * float(GRID_COLS - 1)) / float(GRID_COLS)
-	var cell_h: float = (lab_rect.size.y - CELL_GAP_Y * float(GRID_ROWS - 1)) / float(GRID_ROWS)
-	var out: Array = []
-	for row in range(GRID_ROWS):
-		for c in range(GRID_COLS):
-			out.append(Rect2(
-				lab_rect.position.x + float(c) * (cell_w + CELL_GAP_X),
-				lab_rect.position.y + float(row) * (cell_h + CELL_GAP_Y),
-				cell_w, cell_h))
-	return out
-
-# ---------------------------------------------------------------------------
-#  IN-PEN DRAWING — border turns the winner's colour, plus the tag and veil
-# ---------------------------------------------------------------------------
-func _pen_border_color(i: int, default_col: Color) -> Color:
-	if i >= pens.size():
-		return default_col
-	var alive_n: int = _pen_alive(i).size()
-	if alive_n == 0:
-		return Color(0.45, 0.45, 0.50)
-	if _pen_colors_present(i) == 1:
-		var counts := _pen_counts(i)
-		for c in range(3):
-			if counts[c] > 0:
-				var col: Color = preset_color_tints[c]
-				# brief brighten right after it fixes
-				if i < fixed_flash.size() and fixed_flash[i] > 0.0:
-					return col.lightened(0.35)
-				return col
-	return default_col
-
-func _draw_pen_extras(ov, i: int, r: Rect2):
-	# The stacked frequency bar comes from MultiPen — draw it first so the
-	# veil below can dim it along with everything else in a settled world.
-	super._draw_pen_extras(ov, i, r)
-
-	var counts := _pen_counts(i)
-	var total := 0
-	for c in counts:
-		total += c
-
-	# a settled world is frozen — veil it so finished pens read as finished
-	if i < pen_frozen.size() and pen_frozen[i]:
-		ov.draw_rect(r, Color(0.05, 0.05, 0.07, 0.32), true)
-
-	# --- FIXED / EMPTY tag ---
-	var font := ThemeDB.fallback_font
-	var tag := ""
-	var tag_col := Color.WHITE
-	if total == 0:
-		tag = "EMPTY"
-		tag_col = Color(0.62, 0.62, 0.68)
-	elif _pen_colors_present(i) == 1:
-		for c in range(3):
-			if counts[c] > 0:
-				tag = "FIXED"
-				tag_col = preset_color_tints[c]
-	if tag != "":
-		var tw: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		var chip := Rect2(r.position.x + r.size.x * 0.5 - tw * 0.5 - 8.0,
-			r.position.y + 6.0, tw + 16.0, 20.0)
-		var cs := StyleBoxFlat.new()
-		cs.bg_color = Color(0.08, 0.08, 0.11, 0.92)
-		cs.border_color = Color(tag_col.r, tag_col.g, tag_col.b, 0.9)
-		cs.set_border_width_all(1)
-		cs.set_corner_radius_all(5)
-		ov.draw_style_box(cs, chip)
-		ov.draw_string(font, Vector2(chip.position.x + 8.0, chip.position.y + 15.0),
-			tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, tag_col)
-
-# ---------------------------------------------------------------------------
-#  SCENARIO TEXT
-# ---------------------------------------------------------------------------
-func _preset_title() -> String:
-	return "Parallel Worlds"
-
-# One sentence. Shown above the lab for the whole run and on the results card.
-func _takeaway_line() -> String:
-	return "Nine identical starts, nine different endings — that's what random means."
-
-func _science_bbcode() -> String:
-	return (
-		"[b]Identical populations under identical rules do not end identical.[/b]\n"
-		+ "Each world follows its own run of random births and deaths. Selection would push them all the same way; "
-		+ "drift sends each one somewhere different."
-	)
-
-# The full write-up + sources. "Read more" on the intro card; Why tab in About.
-func _science_long_bbcode() -> String:
-	return (
-		"If genetic drift is driven by chance, then two populations that start identical should not be expected to end identical. Each one follows its own sequence of random births and deaths, and those sequences diverge. This is the defining feature that separates drift from natural selection: selection pushes every population in the same direction, because the same trait is favoured everywhere; drift pushes each population in its own direction, because nothing is favoured anywhere.\n\n"
-		+ "The classic demonstration is Peter Buri's 1956 experiment. He set up 107 separate laboratory populations of fruit flies, each founded by 16 flies carrying two eye-color alleles at exactly 50/50, and bred each population for 19 generations. The populations started identical and were kept under identical conditions. By the end, some had lost one allele entirely, some had lost the other, and the rest were scattered in between. The overall spread matched what drift theory predicted for populations that small. No population was special; the spread came entirely from sampling.\n\n"
-		+ "The same logic applies in nature. Split a species into isolated groups — on different islands, in separate valleys, on opposite sides of a river — and over generations the groups accumulate different allele frequencies purely by drift, with no environmental difference required. Motoo Kimura's neutral theory (1968) argues that a large share of the genetic differences between real populations and species arose this way, from drift acting on neutral variants rather than from selection.\n\n"
-		+ "Two things to keep straight. First, \"random\" does not mean \"unfair\": every color has the same chance in every world. Second, randomness does not mean the outcome is unpredictable at the level of the whole set: with three equally common colors, roughly a third of the worlds should end on each one, and the more worlds you run, the closer the totals get to that.\n\n"
-		+ "[i]Sources: UC Berkeley Understanding Evolution, \"Genetic drift\"; Khan Academy, \"Genetic drift\" (AP Biology, Population genetics); Buri, P. (1956), \"Gene frequency in small populations of mutant Drosophila\", Evolution 10(4): 367–402; Kimura, M. (1968), \"Evolutionary rate at the molecular level\", Nature 217: 624–626.[/i]"
-	)
-
-# Shown on the intro card and, on demand, in the About popup's How tab.
-func _howto_bbcode() -> String:
-	return (
-		"[b]How it works[/b]\n"
-		+ "•  Nine sealed pens, each 2 red, 2 green, 2 blue (cap 9).\n"
-		+ "•  When a pen hits one color it's FIXED: border turns that color, blobs freeze.\n"
-		+ "•  The panel tallies wins this run and across the session.\n\n"
-		+ "[b]What to do[/b]\n"
-		+ "1.  Guess how many worlds each color wins.\n"
-		+ "2.  Watch the nine bars slide in different directions.\n"
-		+ "3.  Run it twice more. Does the total head toward 3 / 3 / 3?"
-	)
-
-func _preset_questions() -> Array:
+func _start_page() -> Array:
 	return [
-		"All nine worlds start identical. Will they end identical?",
-		"How many of the nine do you think land on the same color?",
-		"If this were survival-of-the-fittest instead of drift, what would the nine endings look like?",
+		LearnKit.trio([
+			["dish-mix", "Nine little worlds", "Each starts with 2 red, 2 green and 2 blue."],
+			["dish-b", "Sealed shut", "Nobody ever crosses from one to another."],
+		], 118),
+		LearnKit.rich("When one color takes over a world, that world is finished. Its blobs fall asleep and the label tells you who won.", 19),
 	]
 
-# ---------------------------------------------------------------------------
-#  PANEL
-# ---------------------------------------------------------------------------
-func _build_graph():
-	var vbox = get_node_or_null("UIPanel/VBox")
-	if not vbox:
-		return
-	ui_nodes.clear()
-	tally_rows.clear()
-	alltime_rows.clear()
+func _guesses() -> Array:
+	return [
+		{"ask": "Nine identical starts. Nine identical endings?",
+			"picks": [["", "Yes"], ["", "No"]],
+			"reply": func(k):
+				var w := _wins_now()
+				var kinds: int = w.filter(func(x): return x > 0).size()
+				return [1 if k == (1 if kinds > 1 else 0) else 0, "This time they ended in [b]%d different way%s[/b]." % [kinds, "" if kinds == 1 else "s"]]},
+		{"ask": "How many worlds will the top color win?",
+			"picks": [["", "3"], ["", "4 or 5"], ["", "6 or more"]],
+			"reply": func(k):
+				var top: int = _wins_now().max()
+				var real := 0 if top <= 3 else (1 if top <= 5 else 2)
+				return [1 if k == real else 0, "The top color won %d of the 9." % top]},
+		{"ask": "What if red really were better?",
+			"picks": [["dish-r", "Red wins most"], ["dish-mix", "Still mixed"]],
+			"reply": func(k): return [1 if k == 0 else 0, "Then red would win almost everywhere. A mix of winners is the sign of luck."]},
+	]
 
-	lbl_progress = Label.new()
-	lbl_progress.text = "Worlds settled: 0 / 9"
-	lbl_progress.add_theme_font_size_override("font_size", 16)
-	lbl_progress.add_theme_color_override("font_color", Color(0.90, 0.90, 0.94))
-	vbox.add_child(lbl_progress)
-	ui_nodes.append(lbl_progress)
+func _build_labels(root: Control) -> void:
+	_rings = DishRings.new()
+	add_child(_rings)
+	for i in range(WORLDS):
+		var d: LabDish = dishes[i]
+		var t := LabTape.make("World %d" % (i + 1), d.center - Vector2(0, d.half.y + 3), 13, randf_range(-0.05, 0.05))
+		_tapes.append(t)
+		var strip := LabBar.make(TINTS.slice(0, 3), 12)
+		strip.position = d.center + Vector2(-56, d.half.y + 3)
+		strip.size = Vector2(112, 12)
+		root.add_child(strip)
+		root.add_child(t)
+		_strips.append(strip)
 
-	var head := Label.new()
-	head.text = "This run"
-	head.add_theme_font_size_override("font_size", 14)
-	head.add_theme_color_override("font_color", Color(0.60, 0.60, 0.68))
-	vbox.add_child(head)
-	ui_nodes.append(head)
+func _build_body() -> void:
+	_progress = panel.section("0 of 9 worlds settled")
+	panel.body.add_child(LabUI.wrapped("Worlds won in this run", 14, Look.DIM, 750))
+	_tally = _tally_rows(36, 16)
+	panel.body.add_child(LabUI.wrapped("All your runs together", 14, Look.DIM, 750))
+	_all_time = _tally_rows(27, 13)
+	panel.body.add_child(LabUI.wrapped("With three equal colors, each should win about a third of the worlds in the long run.", 14, Look.DIM))
 
+func _tally_rows(pic: float, high: float) -> Array:
+	var out: Array = []
+	var col := LabUI.column(2)
 	for c in range(3):
-		var row := _tally_row(c)
-		vbox.add_child(row["row"])
-		ui_nodes.append(row["row"])
-		tally_rows.append(row["value"])
+		var line := LabUI.row(8)
+		line.add_child(LabUI.blob_picture(c, pic))
+		var tube := LabBar.make([TINTS[c]], high)
+		line.add_child(tube)
+		var n := Look.label("0", int(high) + 3, Look.WHITE, 900)
+		n.custom_minimum_size.x = 62
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(n)
+		col.add_child(line)
+		out.append([tube, n])
+	panel.body.add_child(col)
+	return out
 
-	var sep := HSeparator.new()
-	vbox.add_child(sep)
-	ui_nodes.append(sep)
+func _wins_now() -> Array:
+	var w := [0, 0, 0]
+	for i in range(WORLDS):
+		if winner_of(i) >= 0:
+			w[winner_of(i)] += 1
+	return w
 
-	lbl_alltime = Label.new()
-	lbl_alltime.text = "Across all your runs"
-	lbl_alltime.add_theme_font_size_override("font_size", 14)
-	lbl_alltime.add_theme_color_override("font_color", Color(0.60, 0.60, 0.68))
-	vbox.add_child(lbl_alltime)
-	ui_nodes.append(lbl_alltime)
+func _settled_count() -> int:
+	return dishes.filter(func(d): return d.settled).size()
 
+func update_tracker() -> void:
+	for i in range(WORLDS):
+		_strips[i].show_counts(counts_in(i))
+	var now := _wins_now()
+	var total: int = wins[0] + wins[1] + wins[2]
+	_progress.text = "%d of 9 worlds settled" % _settled_count()
 	for c in range(3):
-		var row := _tally_row(c)
-		vbox.add_child(row["row"])
-		ui_nodes.append(row["row"])
-		alltime_rows.append(row["value"])
+		_tally[c][0].show_shares([now[c] / 9.0])
+		_tally[c][1].text = str(now[c])
+		_all_time[c][0].show_shares([float(wins[c]) / float(maxi(1, total))])
+		_all_time[c][1].text = "%d (%d%%)" % [wins[c], int(round(float(wins[c]) / float(total) * 100.0))] if total > 0 else "none yet"
 
-	for n in ui_nodes:
-		n.visible = false
+func _on_new_run() -> void:
+	_first_said = false
+	_half_said = false
+	_rings.colors.clear()
+	_rings.queue_redraw()
+	for i in range(WORLDS):
+		_tapes[i].text = "World %d" % (i + 1)
+		_tapes[i].ink = Color("23304d")
 
-func _tally_row(color_idx: int) -> Dictionary:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
-
-	var swatch := ColorRect.new()
-	swatch.color = preset_color_tints[color_idx]
-	swatch.custom_minimum_size = Vector2(13, 13)
-	var wrap := CenterContainer.new()
-	wrap.custom_minimum_size = Vector2(18, 0)
-	wrap.add_child(swatch)
-	row.add_child(wrap)
-
-	var name_lbl := Label.new()
-	name_lbl.text = preset_color_names[color_idx]
-	name_lbl.custom_minimum_size = Vector2(58, 0)
-	name_lbl.add_theme_font_size_override("font_size", 14)
-	row.add_child(name_lbl)
-
-	var val := Label.new()
-	val.text = "0 worlds"
-	val.add_theme_font_size_override("font_size", 14)
-	val.add_theme_color_override("font_color", Color(0.86, 0.86, 0.90))
-	row.add_child(val)
-
-	return {"row": row, "value": val}
-
-func update_tracker():
-	if lbl_progress == null:
-		return
-	var settled := 0
-	var wins := [0, 0, 0]
-	for i in range(pens.size()):
-		var total: int = _pen_alive(i).size()
-		if total == 0:
-			settled += 1
-			continue
-		if _pen_colors_present(i) == 1:
-			settled += 1
-			var counts := _pen_counts(i)
-			for c in range(3):
-				if counts[c] > 0:
-					wins[c] += 1
-
-	lbl_progress.text = "Worlds settled: %d / %d" % [settled, WORLDS]
-	for c in range(3):
-		if c < tally_rows.size():
-			var lbl: Label = tally_rows[c]
-			lbl.text = "%d world%s" % [wins[c], "" if wins[c] == 1 else "s"]
-			lbl.add_theme_color_override("font_color",
-				preset_color_tints[c] if wins[c] > 0 else Color(0.55, 0.55, 0.60))
-
-	var total_all := 0
-	for w in run_wins:
-		total_all += int(w)
-	for c in range(3):
-		if c < alltime_rows.size():
-			var lbl2: Label = alltime_rows[c]
-			if total_all == 0:
-				lbl2.text = "—"
-				lbl2.add_theme_color_override("font_color", Color(0.55, 0.55, 0.60))
-			else:
-				var pct: int = int(round(float(run_wins[c]) / float(total_all) * 100.0))
-				lbl2.text = "%d  (%d%%)" % [int(run_wins[c]), pct]
-				lbl2.add_theme_color_override("font_color", Color(0.86, 0.86, 0.90))
-
-func _sample_graph(_delta):
-	pass   # nine worlds are read from the pens themselves, not a panel graph
-
-# ---------------------------------------------------------------------------
-#  NARRATION
-# ---------------------------------------------------------------------------
-func _process(delta):
+func _process(delta: float) -> void:
 	super._process(delta)
-	for i in range(fixed_flash.size()):
-		if fixed_flash[i] > 0.0:
-			fixed_flash[i] -= delta
-	if simulation_running and not ended:
-		_update_world_states()
-
-# A world that has settled is done — freeze it so it sits there as a finished
-# result instead of a pen of blobs still milling about with nothing to decide.
-func _update_world_states():
-	for i in range(pens.size()):
-		if i >= pen_frozen.size() or pen_frozen[i]:
-			continue
-		var total: int = _pen_alive(i).size()
-		if total == 0 or _pen_colors_present(i) == 1:
-			pen_resolved[i] = true
-			pen_frozen[i] = true
-			if i < fixed_flash.size():
-				fixed_flash[i] = 1.2
-			_freeze_world(i)
-
-func _freeze_world(i: int):
-	for b in blobs:
-		if is_instance_valid(b) and _pen_index_of(b) == i:
-			b.set_physics_process(false)
-
-func _check_captions():
-	if not growth_done:
+	if not simulation_running or ended or sim_time < SETTLE:
 		return
-	var settled := 0
-	for i in range(pen_frozen.size()):
-		if pen_frozen[i]:
-			settled += 1
+	for i in range(WORLDS):
+		if not dishes[i].settled and colors_left(i) <= 1:
+			_settle(i)
 
-	if settled >= 1 and not first_fix_shown:
-		first_fix_shown = true
-		_set_caption("First world settled. Every world began with exactly the same six blobs — but they're already coming apart.")
+# This world is finished: everyone in it falls asleep.
+func _settle(i: int) -> void:
+	dishes[i].settled = true
+	var w := winner_of(i)
+	_tapes[i].text = "World %d: %s" % [i + 1, NAMES[w].to_lower() if w >= 0 else "empty"]
+	if w < 0:
 		return
-	if settled >= 5 and not half_fix_shown:
-		half_fix_shown = true
-		_set_caption("Over half of them have settled, and they're not agreeing. Same start, different endings — that's the whole point.")
-		return
-	if not mid_caption_shown and sim_time > MATURATION_TIME + 14.0:
-		mid_caption_shown = true
-		_set_caption("Nine identical experiments running at once. Watch the bars in each pen slide in different directions.")
+	_tapes[i].ink = (TINTS[w] as Color).darkened(0.45)
+	_rings.light(i, dishes[i], TINTS[w])
+	for b in alive_in(i):
+		b.set_physics_process(false)
+		if b.view:
+			b.view.asleep = true
+			b.view.pop(1.0)
 
-# ---------------------------------------------------------------------------
-#  END
-# ---------------------------------------------------------------------------
-func _check_end():
-	var settled := 0
-	for i in range(pen_frozen.size()):
-		if pen_frozen[i]:
-			settled += 1
-	if settled >= WORLDS or sim_time >= p_time_cap:
-		_record_run()
-		_finish(_summary())
+func _narrate() -> void:
+	var n := _settled_count()
+	if n >= 1 and not _first_said:
+		_first_said = true
+		say("The first world has settled! They all began with the same six blobs, and they're already different.")
+	elif n >= 5 and not _half_said:
+		_half_said = true
+		say("More than half are done, and they don't agree. Same start, different endings!")
+	elif not middle_said and sim_time > GROW_UP + 14.0 and n == 0:
+		middle_said = true
+		say("Nine copies of the same experiment. Watch the little strips under the dishes go separate ways.")
 
-func _record_run():
-	runs_played += 1
-	for i in range(pens.size()):
-		var total: int = _pen_alive(i).size()
-		if total == 0:
-			run_unresolved += 1
-			continue
-		if _pen_colors_present(i) == 1:
-			var counts := _pen_counts(i)
-			for c in range(3):
-				if counts[c] > 0:
-					run_wins[c] += 1
-		else:
-			run_unresolved += 1
+func _check_end() -> void:
+	if _settled_count() >= WORLDS or sim_time >= time_limit:
+		finish(_verdict())
 
-func _this_run_wins() -> Array:
-	var wins := [0, 0, 0]
-	for i in range(pens.size()):
-		if _pen_alive(i).size() > 0 and _pen_colors_present(i) == 1:
-			var counts := _pen_counts(i)
-			for c in range(3):
-				if counts[c] > 0:
-					wins[c] += 1
-	return wins
-
-func _summary() -> String:
-	var wins := _this_run_wins()
-	var settled: int = wins[0] + wins[1] + wins[2]
-	var parts: Array = []
+func _verdict() -> Dictionary:
+	var w := _wins_now()
+	runs += 1
 	for c in range(3):
-		parts.append("%s %d" % [preset_color_names[c], wins[c]])
+		wins[c] += w[c]
+	unsettled += WORLDS - w[0] - w[1] - w[2]
+	var kinds: int = w.filter(func(x): return x > 0).size()
+	var title: String = ["Nobody finished!", "All the same? What luck!", "Two different winners!", "Nine worlds, three winners!"][kinds]
+	return {"title": title, "picture": ["dish-mix", "dish-" + LabView.COLOR_KEYS[w.find(w.max())], "dish-mix", "dish-mix"][kinds],
+		"words": "Every world had the same six blobs and the same rules. The only thing that differed was [b]who bumped into whom[/b].\n\nThat's why groups of one species that get cut off from each other slowly become different, with no selection needed."}
 
-	var spread := "they did not all agree"
-	if settled > 0:
-		var max_w: int = wins.max()
-		if max_w == settled:
-			spread = "they all happened to land on the same color this time — which is itself just luck"
-
-	return "[b]Nine identical worlds. %s.[/b]\n\nEvery pen started with the same six blobs, the same rules, and the same odds — and %s.\n\nThe only thing separating these outcomes is [b]which blobs happened to bump into which[/b]. That's why isolated populations of one species slowly [b]diverge[/b], with no selection involved at all." % [
-		", ".join(parts), spread]
-
-# ---------------------------------------------------------------------------
-#  RESULTS CARD
-# ---------------------------------------------------------------------------
-func _build_comparison():
-	for child in compare_box.get_children():
-		child.queue_free()
-
-	var wins := _this_run_wins()
-	var settled: int = wins[0] + wins[1] + wins[2]
-
-	var head := Label.new()
-	head.text = "How the nine worlds ended"
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 15)
-	head.add_theme_color_override("font_color", Color(0.62, 0.62, 0.68))
-	compare_box.add_child(head)
-
+func _results() -> Array:
+	var out: Array = []
+	var now := _wins_now()
+	var rows: Array = []
 	for c in range(3):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		compare_box.add_child(row)
+		var pics := LabUI.row(-6)
+		for k in range(now[c]):
+			pics.add_child(LearnSprite.make("dish-" + LabView.COLOR_KEYS[c], 46))
+		if now[c] == 0:
+			pics.add_child(Look.label("none", 16, Look.DIM, 750))
+		rows.append([LabUI.blob_picture(c, 40), pics, str(now[c])])
+	var box := LabUI.column(4)
+	box.add_child(LabUI.heading("Worlds each color won", 19))
+	box.add_child(LabUI.table(["", "", ""], rows, 20))
+	var total: int = wins[0] + wins[1] + wins[2]
+	var left: int = WORLDS - now[0] - now[1] - now[2]
+	if left > 0:
+		box.add_child(LabUI.wrapped("%d world%s still undecided when time ran out." % [left, " was" if left == 1 else "s were"], 14, Look.DIM))
+	if runs > 1 and total > 0:
+		box.add_child(LabUI.heading("All %d runs together" % runs, 17))
+		var bar := LabBar.make(TINTS.slice(0, 3), 24)
+		bar.show_counts(wins, true)
+		box.add_child(bar)
+		box.add_child(LabUI.wrapped("Red %d, green %d, blue %d. The more worlds you run, the closer this gets to thirds." % wins, 14, Look.DIM))
+	out.append(box)
+	return out
 
-		var swatch := ColorRect.new()
-		swatch.color = preset_color_tints[c]
-		swatch.custom_minimum_size = Vector2(15, 15)
-		var sw := CenterContainer.new()
-		sw.custom_minimum_size = Vector2(24, 0)
-		sw.add_child(swatch)
-		row.add_child(sw)
+func _facts() -> Array:
+	var fast := -1.0
+	var who := 0
+	for i in range(WORLDS):
+		if dishes[i].settled:
+			for s in dishes[i].samples:
+				if s["pct"].max() >= 99.9:
+					if fast < 0.0 or s["t"] < fast:
+						fast = s["t"]
+						who = i
+					break
+	var out := [["clock", LabUI.clock(sim_time), "run time"], ["egg", str(births), "babies born"], ["ghost", str(deaths), "deaths"]]
+	if fast >= 0.0:
+		out.append(["check", LabUI.clock(fast), "fastest to settle: World %d" % (who + 1)])
+	return out
 
-		var name_lbl := Label.new()
-		name_lbl.text = preset_color_names[c]
-		name_lbl.custom_minimum_size = Vector2(64, 0)
-		name_lbl.add_theme_font_size_override("font_size", 15)
-		row.add_child(name_lbl)
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the worlds work"),
+		LearnKit.trio([
+			["dish-mix", "Nine sealed dishes", "2 red, 2 green, 2 blue in each, room for 9."],
+			["dish-r", "Settled", "One color left: the dish lights up and its blobs fall asleep."],
+			["trophy", "The tally", "The panel counts wins for this run and for all your runs."],
+		], 96),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Guess how many worlds each color wins.\n[b]2.[/b]  Watch the nine strips slide in different directions.\n[b]3.[/b]  Run it twice more. Does the total head toward a third each?", 19),
+	]
 
-		# a little bar of squares, one per world won
-		var squares := HBoxContainer.new()
-		squares.add_theme_constant_override("separation", 3)
-		squares.custom_minimum_size = Vector2(120, 0)
-		for k in range(WORLDS):
-			var pip := ColorRect.new()
-			pip.custom_minimum_size = Vector2(10, 14)
-			pip.color = preset_color_tints[c] if k < wins[c] else Color(0.22, 0.22, 0.27)
-			squares.add_child(pip)
-		row.add_child(squares)
+func _why() -> Array:
+	return [
+		LearnKit.rich("If drift is luck, then groups that start the same shouldn't end the same. Each one gets its own string of lucky and unlucky moments.", 19),
+		LearnKit.nine_worlds(),
+		LearnKit.note("One possible ending. Yours will be different."),
+		LearnKit.big("Selection pushes every group [b]the same way[/b]. Drift pushes each group [b]its own way[/b]."),
+		LearnKit.rich("In 1956, Peter Buri did this with real fruit flies. He started [b]107[/b] small groups, each with 16 flies and a perfect 50/50 mix of two eye color genes. After 19 generations some groups had lost one version, some had lost the other, and the rest were spread out in between, about as much as drift predicts.", 19),
+		LearnKit.beside("boat", "It happens in nature too. Put one species on two islands and the groups drift apart on their own, even if the islands are the same.", true, 140),
+		LearnKit.rich("Random doesn't mean unfair. Every color has the same chance in every world. That's why, over many worlds, the wins even out to about a third each.", 19),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Buri 1956: the fruit flies", "https://doi.org/10.1111/j.1558-5646.1956.tb02864.x"],
+			["Kimura 1968: drift and DNA", "https://doi.org/10.1038/217624a0"],
+		]),
+	]
 
-		var val := Label.new()
-		val.text = "%d" % wins[c]
-		val.custom_minimum_size = Vector2(28, 0)
-		val.add_theme_font_size_override("font_size", 15)
-		val.add_theme_color_override("font_color", preset_color_tints[c])
-		row.add_child(val)
-
-	var note := Label.new()
-	var unresolved: int = WORLDS - settled
-	if unresolved > 0:
-		note.text = "%d world%s hadn't settled when time ran out. Expected split with three equal colors: 3 / 3 / 3." % [
-			unresolved, "" if unresolved == 1 else "s"]
-	else:
-		note.text = "Expected split with three equal colors: 3 / 3 / 3."
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(500, 0)
-	note.add_theme_font_size_override("font_size", 14)
-	note.add_theme_color_override("font_color", Color(0.58, 0.58, 0.66))
-	compare_box.add_child(note)
-
-	# --- cross-run totals ---
-	var total_all := 0
-	for w in run_wins:
-		total_all += int(w)
-	if total_all > 0:
-		compare_box.add_child(HSeparator.new())
-		var h2 := Label.new()
-		h2.text = "Every world you've run (%d run%s)" % [runs_played, "" if runs_played == 1 else "s"]
-		h2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h2.add_theme_font_size_override("font_size", 15)
-		h2.add_theme_color_override("font_color", Color(0.62, 0.62, 0.68))
-		compare_box.add_child(h2)
-
-		for c in range(3):
-			var pct: int = int(round(float(run_wins[c]) / float(total_all) * 100.0))
-			var r2 := HBoxContainer.new()
-			r2.add_theme_constant_override("separation", 10)
-			r2.alignment = BoxContainer.ALIGNMENT_CENTER
-			compare_box.add_child(r2)
-
-			var sw2 := ColorRect.new()
-			sw2.color = preset_color_tints[c]
-			sw2.custom_minimum_size = Vector2(15, 15)
-			var w2 := CenterContainer.new()
-			w2.custom_minimum_size = Vector2(24, 0)
-			w2.add_child(sw2)
-			r2.add_child(w2)
-
-			var n2 := Label.new()
-			n2.text = preset_color_names[c]
-			n2.custom_minimum_size = Vector2(64, 0)
-			n2.add_theme_font_size_override("font_size", 15)
-			r2.add_child(n2)
-
-			var v2 := Label.new()
-			v2.text = "%d worlds   (%d%%)   ·   expected 33%%" % [int(run_wins[c]), pct]
-			v2.add_theme_font_size_override("font_size", 15)
-			v2.add_theme_color_override("font_color",
-				Color(0.50, 0.92, 0.55) if (total_all >= 18 and abs(pct - 33) <= 10)
-				else Color(0.86, 0.86, 0.92))
-			r2.add_child(v2)
+# A soft ring of the winner's color around a finished dish.
+class DishRings extends Node2D:
+	var colors: Dictionary = {}
+	func light(i: int, d: LabDish, c: Color) -> void:
+		colors[i] = [d, c, 0.0]
+		var tw := create_tween().set_ignore_time_scale(true)
+		tw.tween_method(func(v):
+			if colors.has(i):
+				colors[i][2] = v
+				queue_redraw(), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	func _draw() -> void:
+		for i in colors:
+			var d: LabDish = colors[i][0]
+			var c: Color = colors[i][1]
+			var v: float = colors[i][2]
+			for k in range(4):
+				draw_polyline(d.outline(3.0 + k * 1.5), Color(c, 0.16 * v * (4 - k)), 5.0 + k * 4.0, true)
+			draw_polyline(d.outline(3.0), Color(c.lightened(0.35), v), 2.5, true)

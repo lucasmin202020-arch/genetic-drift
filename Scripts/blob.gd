@@ -10,6 +10,7 @@ var eye_count: int = 1
 # --- MOVEMENT ---
 var speed: float = randf_range(70.0, 105.0)
 var direction: Vector2 = Vector2.ZERO
+var dish: int = 0                     # which dish it lives in
 
 # --- LIFESPAN ---
 var lifespan: float = 40.0
@@ -54,6 +55,11 @@ var jiggle_duration: float = 0.18
 
 # --- COLOR SHADE ---
 var shade_offset: float = 0.0
+
+# --- 3D BODY ---
+# The jelly blob you see is a BlobView in the 3D lab. The two sprites below
+# stay as hidden data: other scripts still read their textures for size.
+var view: BlobView = null
 
 # --- SIGNAL ---
 signal reproduce(my_traits: Dictionary, other_traits: Dictionary, spawn_pos: Vector2)
@@ -100,6 +106,8 @@ func _physics_process(delta):
 	if not is_mature and age >= maturation_time:
 		is_mature = true
 		maturity_flash_timer = maturity_flash_duration
+		if view:
+			view.pop()
 
 	# --- CONTINUOUS GROWTH (root scale) + maturity pop ---
 	var growth = _get_growth_scale()
@@ -146,6 +154,10 @@ func _physics_process(delta):
 					interaction_cooldown = 0.5
 		direction = direction.bounce(collision.get_normal())
 		jiggle_timer = jiggle_duration
+		if view:
+			view.bump(collision.get_normal(), 1.0)
+		if collider is CharacterBody2D and "view" in collider and collider.view:
+			collider.view.bump(-collision.get_normal(), 0.8)
 
 	# --- JIGGLE / WOBBLE (child sprites only — root scale stays clean for growth) ---
 	if jiggle_timer > 0:
@@ -256,7 +268,7 @@ func apply_traits():
 	# --- SIZE: starts juvenile, grows with age (no longer a trait) ---
 	scale = Vector2(spawn_scale, spawn_scale)
 
-func setup(p_shape: int, p_color: int, p_eyes: int, p_textures: Array, p_eye_textures: Array):
+func setup(p_shape: int, p_color: int, p_eyes: int, p_textures: Array = [], p_eye_textures: Array = []):
 	shape_trait = p_shape
 	color_trait = p_color
 	eye_count = p_eyes
@@ -264,3 +276,28 @@ func setup(p_shape: int, p_color: int, p_eyes: int, p_textures: Array, p_eye_tex
 	eye_textures = p_eye_textures
 	apply_traits()
 	$CollisionShape2D.scale = Vector2(0.01, 0.01)
+	_join_lab()
+
+# ---------------------------------------------------------------------------
+#  WHAT THE 3D VIEW ASKS
+# ---------------------------------------------------------------------------
+func _join_lab() -> void:
+	var lab = get_tree().get_first_node_in_group("lab_view") if is_inside_tree() else null
+	if lab == null:
+		return
+	$BodySprite.visible = false
+	$EyeSprite.visible = false
+	if view == null:
+		view = lab.add_blob(self)
+	view.dress()
+
+# Radius on screen, in sim pixels. 214 is the collision circle in blob.tscn.
+func view_radius() -> float:
+	return 214.0 * (death_start_scale if is_dying else scale.x)
+
+# 0 = whole, 1 = melted flat. A dying blob sinks into a puddle.
+func view_melt() -> float:
+	return clampf(death_timer / death_duration, 0.0, 1.0) if is_dying else 0.0
+
+func view_grey() -> float:
+	return clampf(death_timer / death_duration * 1.6, 0.0, 1.0) if is_dying else 0.0

@@ -61,6 +61,8 @@ static func sections() -> Array:
 				_e("Drift Events", "Founder Effect", _founder),
 				_e("Drift Events", "Natural Disaster", _disaster),
 				_e("Drift Events", "One Blob Down", _one_down),
+				_e("Drift Events", "Habitat Split", _split),
+				_e("Drift Events", "The New Color", _new_color),
 				_e("Sandbox", "Sandbox", _sandbox),
 			],
 		},
@@ -79,7 +81,7 @@ static func _basic() -> Array:
 		K.beside("bag", "Picture a bag of marbles. Grab a few without looking, then fill a new bag with copies of whatever you grabbed.\n\nNobody picked a favorite, but the new bag won't quite match the old one. Do it again and again, and the mix wanders."),
 		K.text("When the mix changes like that, by [b]pure chance[/b] and not because one version is better, it's called [b]genetic drift[/b]."),
 		K.chart_six(),
-		K.note("Six populations of 20 blobs. Each one starts half {b} and half {r}, and nothing steers them. Click the chart to replay it."),
+		K.note("Six populations of 20 blobs. Each one starts half {b} and half {r}, and nothing steers them. Point at a line to follow it, or click to watch again."),
 		K.text("A version that reaches 100% is [b]fixed[/b], which means everyone has it. A version that falls to 0% is [b]lost[/b]."),
 		K.heading("Three things to remember"),
 		K.trio([
@@ -117,7 +119,7 @@ static func _fixation() -> Array:
 		K.text("If drift goes on long enough, a color hits one of two walls. At 100% it is [b]fixed[/b]: every blob has it. At 0% it is [b]lost[/b]: nobody has it."),
 		K.chart_lost(),
 		K.note("One population of 16 blobs. Blue was one blob away from taking over. Then its luck turned."),
-		K.beside("gate-shut", "[b]Both walls are one-way doors.[/b] Once the last {b} is gone, no parent is left to pass blue on.\n\nOnly two things can bring a lost color back: a brand new [b]mutation[/b], or a newcomer from another group. This lab has no mutation, so here it takes a newcomer."),
+		K.beside("gate-shut", "[b]Both walls are one-way doors.[/b] Once the last {b} is gone, no parent is left to pass blue on.\n\nOnly two things can bring a lost color back: a brand new [b]mutation[/b], or a newcomer from another group. The lessons have no mutation, so there it takes a newcomer."),
 		K.heading("So who wins?"),
 		K.text("If it's all luck, every blob has the same chance that its family will be the one to take over. So give each of these 12 blobs one slice of a prize wheel:"),
 		K.wheel(),
@@ -264,14 +266,14 @@ static func _life() -> Array:
 		K.trio([
 			["bricks", "No food", "Being better at finding food would be natural selection."],
 			["meteor", "No predators", "Being better at hiding would be selection too."],
-			["dropper", "No mutation", "New colors would keep popping up, so nobody could ever win for good."],
+			["dropper", "No mutation", "New colors would keep popping up. (One event, The New Color, tries it out.)"],
 		]),
 	]
 
 static func _tracker() -> Array:
 	return [
 		K.opener("Reading the tracker", "Who's winning right now?", "trophy"),
-		K.text("The [b]Allele Tracker[/b] shows how much of the population each color has, live. The color in the lead is highlighted."),
+		K.text("The bars in the panel show how much of the population each color has, live. The lines below them show how that changed over time."),
 		K.chart_tracker(),
 		K.note("Red is ahead here with 42%. The three shares always add up to 100%."),
 		K.trio([
@@ -279,7 +281,7 @@ static func _tracker() -> Array:
 			["crown", "A bar hits 100%", "That color is fixed, and the others stay at 0%."],
 			["puddle-g", "A bar hits 0%", "That color is lost."],
 		]),
-		K.beside("meteor", "After an event, the [b]Last Event[/b] panel shows what that one moment changed, like \"Red +9, Green −4, Blue −5.\" That way you can tell a sudden hit from the slow everyday wobble.", false),
+		K.beside("meteor", "After an event, the panel puts [b]before[/b] and [b]after[/b] next to each other, so you see what that one moment changed. That way you can tell a sudden hit from the slow everyday wobble.", false),
 	]
 
 static func _speed() -> Array:
@@ -289,17 +291,18 @@ static func _speed() -> Array:
 			["snail", "Slow it down", "Good for watching one blob closely."],
 			["rocket", "Speed it up", "Good for finding out who takes over."],
 		], 118),
-		K.text("The speed slider only changes [b]how fast time passes[/b]. It never helps any color. Lessons and Drift Events go up to 1.25×. The Sandbox goes from ¼× to 3×, with the slider or the [b]−[/b] and [b]+[/b] keys."),
+		K.text("The speed slider only changes [b]how fast time passes[/b]. It never helps any color. In the Sandbox it goes all the way up to 3 times as fast, and the [b]−[/b] and [b]+[/b] keys work too."),
+		K.beside("hourglass", "Need a moment? The pause button or the [b]space bar[/b] stops everything, in every lab. Click any blob to find out more about it.", false),
 		K.big("Before you press anything, [b]write down the numbers[/b]. Then compare.", "magnifier"),
-		K.text("Drift Events save the before and after for you. In the Sandbox, look at the Last event card in the Events tab."),
+		K.text("Drift Events save the before and after for you. In the Sandbox, the Events tab keeps the last one for you."),
 	]
 
 static func _modes() -> Array:
 	return [
 		K.opener("The three modes", "Where should I start?", "gate-open", 140),
-		K.beside("bulb", "[b]Lessons.[/b] Start here! Six short lessons, in order. Each one asks you to guess first, then shows you what happens."),
-		K.beside("meteor", "[b]Drift Events.[/b] Four experiments. You check the numbers, set off the event yourself, then see what changed.", false),
-		K.beside("dropper", "[b]Sandbox.[/b] Your own lab. Add blobs, drop meteors, build walls and change the rules. There are six goals if you want a challenge."),
+		K.beside("bulb", "[b]Lessons.[/b] Start here! Six short lessons, in order. You guess first, then find out if you were right."),
+		K.beside("meteor", "[b]Drift Events.[/b] Six experiments. You check the numbers, set off the event yourself, then see what changed.", false),
+		K.beside("dropper", "[b]Sandbox.[/b] Your own lab. Add blobs, drop meteors, build fences and change the rules. There are six goals if you want a challenge."),
 		K.big("Lessons first, then Drift Events, then [b]go wild in the Sandbox[/b].", "trophy"),
 	]
 
@@ -311,7 +314,7 @@ static func _pure_luck() -> Array:
 		K.opener("Pure Luck", "Does a color have to be better to take over?", "coin"),
 		K.heading("What's in the lab"),
 		K.trio([["blob-r1", "4 red", ""], ["blob-g1", "4 green", ""], ["blob-b1", "4 blue", ""]], 84),
-		K.text("One pen, 12 blobs, room for 16. No color gets any help."),
+		K.text("One dish, 12 blobs, room for 16. No color gets any help."),
 		K.heading("What you'll see"),
 		K.text("The blobs grow up, bump into each other and have babies. The graph wobbles. One color drops out, then another, until one has everything. Next time, the winner may be different."),
 		K.chart_lesson_one(),
@@ -346,16 +349,16 @@ static func _small_large() -> Array:
 		K.opener("Small vs Large", "Why does group size change how fast drift works?", "dish-mix", 150),
 		K.heading("What's in the lab"),
 		K.trio([
-			["blob-r1", "Small pen: 9 blobs", "3 of each color"],
-			["blob-r1 blob-g1 blob-b1", "Large pen: 27 blobs", "9 of each color"],
+			["blob-r1", "Small dish: 9 blobs", "3 of each color"],
+			["blob-r1 blob-g1 blob-b1", "Large dish: 27 blobs", "9 of each color"],
 		], 84),
-		K.text("Both pens are equally crowded. The only difference is how many blobs live there."),
+		K.text("Both dishes are equally crowded. The only difference is how many blobs live there."),
 		K.heading("What you'll see"),
-		K.text("The small pen lurches around. Colors drop out, and one usually takes over before time is up. The large pen barely moves and may not finish at all."),
+		K.text("The small dish lurches around. Colors drop out, and one usually takes over before time is up. The large dish barely moves and may not finish at all."),
 		K.chart_sizes(),
 		K.note("The same idea with even bigger differences: 8 blobs against 200."),
 		K.big("Small groups take [b]small samples[/b], and small samples are wild."),
-		K.beside("magnifier", "[b]Watch for[/b] which pen settles first. Then ask yourself which pen's winner would have been easier to guess.", true, 118),
+		K.beside("magnifier", "[b]Watch for[/b] which dish settles first. Then ask yourself which dish's winner would have been easier to guess.", true, 118),
 		K.chat([
 			["blob-r2", "The big group is better at keeping the strongest color!"],
 			["blob-b2", "There is no strongest color. It's just better at keeping what it started with."],
@@ -366,7 +369,7 @@ static func _parallel() -> Array:
 	return [
 		K.opener("Parallel Worlds", "Same start, same rules. Same ending?", "dish-mix", 150),
 		K.heading("What's in the lab"),
-		K.text("Nine tiny sealed pens. Each one starts with 2 {r}, 2 {g} and 2 {b}. When one color takes over a pen, the border turns that color."),
+		K.text("Nine tiny sealed dishes. Each one starts with 2 {r}, 2 {g} and 2 {b}. When one color takes over a dish, its rim lights up in that color."),
 		K.heading("What you'll see"),
 		K.text("Nine matching worlds start moving, and within seconds they look different. One might turn red early while another takes ages and goes blue."),
 		K.nine_worlds(),
@@ -384,11 +387,11 @@ static func _gate() -> Array:
 		K.opener("Gene Flow", "What happens when two separate groups start mixing?", "gate-open", 140),
 		K.heading("What's in the lab"),
 		K.trio([
-			["dish-mix", "Two pens", "15 blobs in each, 5 of every color"],
-			["gate-shut", "One gate", "Shut at first. Then it keeps opening and closing."],
+			["dish-mix", "Two dishes", "15 blobs in each, 5 of every color"],
+			["gate-shut", "A glass bridge", "Its gate is shut at first. Then it keeps opening and closing."],
 		], 112),
 		K.heading("What you'll see"),
-		K.text("The graph shows how [b]different[/b] the two pens are. While the gate is shut, the line climbs. When it opens and a few blobs cross, the line drops."),
+		K.text("The graph shows how [b]different[/b] the two dishes are. While the gate is shut, the line climbs. When it opens and a few blobs cross, the line drops."),
 		K.chart_gate(),
 		K.note("The average of 600 pairs of groups. Your single run will be a lot bumpier than this."),
 		K.big("A few visitors are enough to [b]pull two groups back together[/b]."),
@@ -404,16 +407,16 @@ static func _luck_or_edge() -> Array:
 		K.opener("Drift vs Selection", "How is a real advantage different from pure luck?", "crown", 120),
 		K.heading("What's in the lab"),
 		K.trio([
-			["coin", "Left pen: pure drift", "18 blobs, 6 of each color. Nobody gets help."],
-			["blob-r1", "Right pen: red gets help", "Also 6 of each, but red blobs live 55% longer. They have a gold ring."],
+			["coin", "Left dish: pure drift", "18 blobs, 6 of each color. Nobody gets help."],
+			["blob-r1", "Right dish: red gets help", "Also 6 of each, but red blobs live 55% longer. They wear a crown."],
 		], 100),
 		K.text("This is the [b]only[/b] lesson where a color really is better. That's the point: you get to see what a real advantage looks like."),
 		K.heading("What you'll see"),
-		K.text("The left pen wanders and lands somewhere. In the right pen, red keeps climbing. It may not win every single time, but it climbs run after run."),
+		K.text("The left dish wanders and lands somewhere. In the right dish, red keeps climbing. It may not win every single time, but it climbs run after run."),
 		K.chart_luck_or_edge(),
 		K.note("Red's share in ten example populations of 20 blobs, all starting half red."),
 		K.big("Drift's winners are [b]all over the place[/b]. Selection's winners [b]pile up[/b]."),
-		K.beside("magnifier", "[b]Watch for[/b] the tally after a few runs. Then think about this: if the right pen were much smaller, would red's advantage matter more or less?\n\n(Less. In a tiny group, luck drowns it out.)", true, 118),
+		K.beside("magnifier", "[b]Watch for[/b] the tally after a few runs. Then think about this: if the right dish were much smaller, would red's advantage matter more or less?\n\n(Less. In a tiny group, luck drowns it out.)", true, 118),
 		K.chat([
 			["blob-g2", "Red lives longer, so red always wins."],
 			["blob-r2", "I wish! It makes winning more likely, not certain. I can still be unlucky."],
@@ -424,13 +427,13 @@ static func _bottleneck() -> Array:
 	return [
 		K.opener("Bottleneck", "If the population recovers, does its diversity recover too?", "dish-b", 150),
 		K.heading("What you do"),
-		K.text("Start with 24 blobs, 8 of each color. Choose how bad the crash is, then set it off. Most blobs die at random, and the survivors breed until the pen is full again."),
+		K.text("Start with 24 blobs, 8 of each color. Choose how bad the crash is, then set it off. Most blobs die at random, and the survivors breed until the dish is full again."),
 		K.story_bottleneck(),
 		K.heading("What you'll see"),
-		K.text("The pen empties, then slowly fills back up. The count recovers completely. But the new blobs can only be the colors that survived."),
+		K.text("The dish empties, then slowly fills back up. The count recovers completely. But the new blobs can only be the colors that survived."),
 		K.chart_crash(),
 		K.big("A crash is drift at [b]full strength[/b]."),
-		K.beside("magnifier", "[b]Watch for[/b] the mix before the crash and the mix after the pen is full again. That's the real cost. Then crash it a second time.", true, 118),
+		K.beside("magnifier", "[b]Watch for[/b] the mix before the crash and the mix after the dish is full again. That's the real cost. Then crash it a second time.", true, 118),
 		K.chat([
 			["blob-b2", "The ones who made it were the toughest!"],
 			["blob-r2", "Nope, just the luckiest. The crash picked at random."],
@@ -457,7 +460,7 @@ static func _disaster() -> Array:
 	return [
 		K.opener("Natural Disaster", "Can something that ignores color still wipe out a color?", "meteor", 150),
 		K.heading("What you do"),
-		K.text("Aim a danger zone anywhere in the pen, then click to strike. Every blob inside it dies. The survivors breed back, and you can strike again."),
+		K.text("Aim a danger zone anywhere in the dish, then click to strike. Every blob inside it dies. The survivors breed back, and you can strike again."),
 		K.story_disaster(),
 		K.note("Babies are born next to their parents, so blobs of the same color end up in clumps."),
 		K.text("The disaster has no idea what red is. But it hit the spot where most of the {r} happened to live, so red took most of the damage."),
@@ -490,30 +493,79 @@ static func _one_down() -> Array:
 		]),
 	]
 
+static func _split() -> Array:
+	return [
+		K.opener("Habitat Split", "What happens to a group that gets cut in two?", "gate-shut", 150),
+		K.heading("What you do"),
+		K.text("Start with 27 blobs, 9 of each color, all mixed together. Choose where the wall goes, then raise it. You can take it down again whenever you like."),
+		K.trio([
+			["dish-mix", "One group", "Everybody can meet everybody."],
+			["bricks", "The wall goes up", "Like a new river, a road or rising water."],
+			["dish-r dish-b", "Two groups", "Each side drifts by itself."],
+		], 96),
+		K.heading("What you'll see"),
+		K.text("At first nothing seems to happen, because nobody died. Then the two sides slowly stop looking alike. The smaller you make one side, the wilder it swings."),
+		K.big("Nobody has to die for a split to matter. [b]Being apart is enough.[/b]"),
+		K.text("This happens to real animals when a road or a farm cuts through a forest. That's why people build %s: bridges and tunnels that let animals meet again." % K.link("wildlife crossings", WIKI + "Wildlife_crossing")),
+		K.beside("magnifier", "[b]Watch for[/b] how different the two sides get before you take the wall down, and how fast they mix afterwards. A color that died out on both sides won't come back.", true, 118),
+		K.chat([
+			["blob-g2", "My side went all green. Green must do better over here!"],
+			["blob-r2", "Both sides have the same rules. Split us again and it could be red."],
+		]),
+	]
+
+static func _new_color() -> Array:
+	return [
+		K.opener("The New Color", "One blob is born a color nobody has. What happens to it?", "blob-y1"),
+		K.heading("What you do"),
+		K.text("There are 12 blobs in the usual three colors. Press the button and one baby is born golden. That's a [b]mutation[/b]: a small copying mistake in a gene. Gold isn't better or worse than any other color."),
+		K.lineup([
+			["Before", "rgbrgbrgbrgb", "4 · 4 · 4"],
+			["After", "rgbrgbnyrgbrgb", "one gold"],
+		], 44),
+		K.heading("What you'll see"),
+		K.text("Most of the time gold is gone within a minute. It has to grow up and have a baby before it dies, and that takes luck. But about 1 time in 4, gold takes over the whole dish."),
+		K.big("Most new mutations [b]vanish[/b]. A very few win, by luck alone."),
+		K.text("In this small dish gold's chance is pretty good. In a group of thousands it would be tiny. Even a [b]helpful[/b] mutation is usually lost while only one or two have it."),
+		K.beside("magnifier", "[b]Watch for[/b] the moment gold has its second blob. Two is much safer than one. Then try it ten times and look at your score.", true, 118),
+		K.chat([
+			["blob-y1", "I took over the dish! I must be special."],
+			["blob-b2", "Three golden babies before you didn't make it. You were the lucky one."],
+		]),
+	]
+
 static func _sandbox() -> Array:
 	return [
 		K.opener("Sandbox", "What can you make chance do?", "dropper", 140),
 		K.text("This is your own lab. Start with 2 to 40 blobs and choose the mix for each trait. After that, it's up to you."),
 		K.heading("Your tools"),
 		K.trio([
-			["magnifier", "Inspect", "See a blob's traits, generation and children."],
+			["magnifier", "Inspect", "Click a blob to see its traits, generation and children."],
 			["dropper", "Spawn", "Add new blobs with the traits you choose."],
 			["meteor", "Meteor", "Aim it and strike a spot."],
 		], 88),
 		K.trio([
-			["bricks", "Wall", "Drag to build. Right-click to remove."],
+			["bricks", "Wall", "Drag to build a fence. Right-click to take it down."],
 			["swirl", "Stir", "A gust that scatters blobs and breaks up clumps."],
 		], 88),
 		K.note("Keys 1 to 5 switch tools."),
 		K.heading("Three disasters"),
 		K.trio([
 			["meteor", "Meteor", "Hits one spot. Clumps of one color are in real trouble."],
-			["twister", "Tornado", "Carries blobs off. Some die, and the rest land somewhere new, even over a wall."],
+			["twister", "Tornado", "Carries blobs off. Some die, and the rest land somewhere new, even over a fence."],
 			["wave", "Flood", "Covers one side. Only the blobs on dry ground live."],
 		], 104),
 		K.note("They hit places, never colors. The tornado even works like gene flow, because it mixes groups that were apart."),
-		K.heading("The tabs"),
-		K.text("[b]Events[/b] has One Blob Down, Bottleneck, the disasters and Chaos Mode, which sets them off on a timer.\n[b]World[/b] changes the rules for every blob equally: how many fit, how long they live, how fast they move.\n[b]Data[/b] has the graph, the tracker and a log of what happened.\n[b]Goals[/b] has six challenges. There's no losing."),
+		K.heading("The four tabs"),
+		K.trio([
+			["dropper", "Tools", "What your mouse does in the dish."],
+			["meteor", "Events", "One Blob Down, Bottleneck, the three disasters, and Chaos Mode, which sets them off on a timer."],
+		], 88),
+		K.trio([
+			["hourglass", "World", "The rules for every blob: how many fit, how long they live, how fast they move."],
+			["magnifier", "Data", "The graph over time, and a diary of everything that happened."],
+		], 88),
+		K.beside("trophy", "The [b]Goals[/b] button in the corner has six things to try, like a comeback after a crash. You can't lose.", false, 118),
 		K.big("Nothing in the Sandbox picks on a trait. It's [b]still pure drift[/b].", "coin"),
-		K.beside("bricks", "[b]Try this:[/b] build a wall from edge to edge, then wait. The two sides will often end up with different colors. Then knock the wall down and watch them mix again."),
+		K.beside("bricks", "[b]Try this:[/b] build a fence from glass to glass, then wait. The two sides will often end up with different colors. Then take the fence down and watch them mix again."),
 	]

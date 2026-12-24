@@ -178,7 +178,7 @@
 		<div class="still"><img src="landing/still.webp" alt="" width="1920" height="1080"></div>
 		<canvas id="scene" aria-hidden="true"></canvas>
 		<nav class="top">
-			<button type="button" data-open="modes">Modes</button>
+			<button type="button" data-open="play">Modes</button>
 			<button type="button" data-open="learn">Learn</button>
 			<a href="teachers/">For teachers</a>
 		</nav>
@@ -186,7 +186,7 @@
 			<h1>DriftSim</h1>
 			<p class="line" id="line">No color is better. One still takes over.</p>
 			<div class="go">
-				<button class="play" id="play" type="button" data-open="modes"><i id="play-bar"></i><span id="play-text">Play the sim</span></button>
+				<button class="play" id="play" type="button" data-open="play"><i id="play-bar"></i><span id="play-text">Play the sim</span></button>
 				<a class="teach" href="teachers/">I’m a teacher</a>
 			</div>
 			<div id="notice" role="alert"></div>
@@ -194,7 +194,7 @@
 		</div>
 	</main>
 
-	<script src="landing/scene.js?v=2"></script>
+	<script src="landing/scene.js?v=3"></script>
 	<script src="$GODOT_URL"></script>
 	<script>
 		const GODOT_CONFIG = $GODOT_CONFIG;
@@ -209,21 +209,42 @@
 			let scene = null;
 			let state = 'idle';        // idle → loading → ready, or failed
 			let landingUp = true;
+			const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 			const track = (name) => { if (window.umami) { window.umami.track(name); } };
 
 			// ---- the game talks to the page through this (see Scripts/web_page.gd) ----
 			const drift = window.driftsim = {
-				target: 'modes',
+				target: 'play',
 				open: null,             // filled in by the game once it is running
 				showLanding() {
-					landingUp = true;
-					landing.classList.add('show');
-					landing.inert = false;
-					if (scene) { scene.resume(); }
-					history.replaceState(null, '', location.pathname + location.search);
+					raiseLanding();
+					remember('');
+				},
+				// the game opened another screen, so give it its own step in the browser's history
+				visit(name) {
+					if (!(landingUp && state === 'ready')) { remember(name); }
 				},
 			};
+
+			function here() { return decodeURIComponent(location.hash.slice(1)); }
+
+			function remember(name) {
+				if (here() === name) { return; }
+				history.pushState(null, '', name ? `#${name}` : location.pathname + location.search);
+			}
+
+			function raiseLanding() {
+				landingUp = true;
+				landing.classList.add('show');
+				landing.inert = false;
+				if (scene) { scene.resume(); }
+			}
+
+			// the browser's own back and forward arrows
+			window.addEventListener('popstate', () => {
+				if (here()) { open(here()); } else { raiseLanding(); }
+			});
 
 			function hideLanding() {
 				landingUp = false;
@@ -250,6 +271,7 @@
 				if (state === 'failed') { location.reload(); return; }
 				drift.target = target;
 				if (state === 'ready') {
+					remember(target);
 					if (drift.open) { drift.open(target); }
 					hideLanding();
 					return;
@@ -282,15 +304,25 @@
 				el.addEventListener('click', () => { track('play-clicked'); open(el.dataset.open); });
 			});
 
-			// driftsim.app/#play and driftsim.app/#learn skip straight into the sim
-			const jump = { '#play': 'modes', '#learn': 'learn' }[location.hash];
+			// "I'm a teacher": the blobs graduate first, then the teacher page opens
+			document.querySelectorAll('a[href="teachers/"]').forEach((a) => {
+				a.addEventListener('click', (e) => {
+					if (!scene || calm || e.ctrlKey || e.metaKey || e.shiftKey || e.button) { return; }
+					e.preventDefault();
+					const go = () => { location.href = a.href; };
+					scene.graduate().then(() => setTimeout(go, 1900), go);
+				});
+			});
+			window.addEventListener('pageshow', (e) => { if (e.persisted && scene) { scene.ungraduate(); } });
+
+			// driftsim.app/#play, #learn, #lessons and the rest skip straight into the sim
+			const jump = here();
 
 			// ---- moving blobs, unless the visitor asked their device for less motion ----
 			function say(html) {
 				line.classList.add('swap');
 				setTimeout(() => { line.innerHTML = html; line.classList.remove('swap'); }, 350);
 			}
-			const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 			const moving = calm ? Promise.resolve(null) : window.DriftScene.start({
 				canvas: $('scene'),
 				path: 'landing/',

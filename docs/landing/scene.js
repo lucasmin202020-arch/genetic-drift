@@ -289,6 +289,61 @@
 			b.squashV -= 1.7; b.wobble = Math.max(b.wobble, 0.6); b.blinkT = 0;
 		}
 
+		// --- graduation caps: they drop onto every blob when a teacher comes by ---
+		const CAP = { rim: 0.90, middle: 0.46 };       // where the head sits inside the picture
+		const caps = [];
+		async function graduate() {
+			if (caps.length) return;
+			const im = new Image();
+			im.src = root + 'cap.webp';
+			await im.decode();
+			if (caps.length) return;                   // clicked twice
+			const holder = document.createElement('div');
+			holder.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
+			canvas.after(holder);
+			blobs.forEach((b, i) => {
+				const el = new Image();
+				el.src = im.src;
+				const [x0, , x1] = b.data.body;
+				const wide = (x1 - x0) * 0.50;
+				el.alt = '';
+				el.style.cssText = 'position:absolute;left:0;top:0;transform-origin:46% 90%;visibility:hidden';
+				holder.append(el);
+				caps.push({ el, b, i, wide, tall: wide * im.naturalHeight / im.naturalWidth,
+					wait: 0.05 + 0.05 * i + rand(0, 0.08), up: 760, fall: 0, landed: 0, tilt: rand(-9, 9), spin: rand(-70, 70) });
+			});
+			holder.id = 'caps';
+		}
+		function ungraduate() {
+			const holder = document.getElementById('caps');
+			if (holder) holder.remove();
+			caps.length = 0;
+		}
+		function moveCaps(dt) {
+			for (const c of caps) {
+				if ((c.wait -= dt) > 0) continue;
+				if (c.up > 0 || c.fall) {
+					c.fall += 4200 * dt;
+					c.up -= c.fall * dt;
+					if (c.up <= 0) {
+						c.up = 0;
+						if (!c.landed) { c.b.squashV -= 3.4; c.b.leanV += rand(-0.6, 0.6); c.b.wobble = 0.8; c.b.blinkT = 0; }
+						c.landed++;
+						c.fall = c.landed < 3 ? -c.fall * 0.24 : 0;
+						c.spin *= 0.2;
+					}
+				}
+				const [x0, y0, x1, y1] = c.b.data.body, h = y1 - y0;
+				const base = y1 - h * 0.08, tall = h * 0.80 * pose[c.i * 4 + 1], lean = pose[c.i * 4 + 2];
+				const x = ox + ((x0 + x1) / 2 + lean * tall) * scale;
+				const y = oy + (base - tall - c.up) * scale;
+				const w = c.wide * scale;
+				c.el.style.visibility = 'visible';
+				c.el.style.width = w + 'px';
+				c.el.style.transform = `translate(${x - w * CAP.middle}px, ${y - c.tall * scale * CAP.rim}px) rotate(${c.tilt + lean * 50 + c.spin * c.up / 760}deg)`;
+			}
+		}
+
 		function step(now, dt) {
 			if (now >= nextStep) driftStep(now);
 			const watching = pointer && now - pointerAt < 3500;
@@ -337,6 +392,7 @@
 				tint[i * 4 + 2] = b.flow;
 				tint[i * 4 + 3] = b.lid;
 			});
+			moveCaps(dt);
 		}
 
 		function draw() {
@@ -383,6 +439,7 @@
 		return {
 			pause() { wanted = false; sync(); },
 			resume() { wanted = true; sync(); },
+			graduate, ungraduate,
 			blobs, step, draw,
 		};
 	}

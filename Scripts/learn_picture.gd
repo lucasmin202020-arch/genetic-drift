@@ -6,8 +6,11 @@ extends Control
 #  A wide Blender picture with words on top. The words are real text, placed
 #  by position (0 to 1 across, 0 to 1 down), so they stay sharp and editable.
 #
-#  Charts come as two pictures: "name" and "name-empty". The chart wipes on
-#  from left to right the first time it scrolls into view. Click to replay.
+#  Charts draw themselves from left to right the first time they scroll into
+#  view. Click to replay. There are two kinds:
+#   - lines: one empty Blender picture ("name-empty"), and LearnLines draws the
+#     lines on it, so they stay thin and sharp and you can point at one.
+#   - columns: "name" and "name-empty", and the full one is wiped on.
 #  data_box says where the plotted area sits inside a chart picture. It is
 #  written by the Blender script (Graphics/Learn/plot.json).
 # ===========================================================================
@@ -18,6 +21,7 @@ var tall: float = 0.4                     # height as a share of width
 var data_box := Rect2(0, 0, 1, 1)
 var _clip: Control = null
 var _full: TextureRect
+var _lines: LearnLines = null
 var _pins: Array = []                     # {node, at, align, late}
 var _wipe: float = 1.0
 var _waiting: bool = false
@@ -26,21 +30,30 @@ static func make(picture: String, is_chart: bool) -> LearnPicture:
 	var p := LearnPicture.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
-	p._full = p._layer(picture)
+	var has_lines := is_chart and LearnLines.has(picture)
+	p._full = p._layer(picture + "-empty" if has_lines else picture)
 	p.tall = float(p._full.texture.get_height()) / float(p._full.texture.get_width())
 	if is_chart:
 		p.data_box = LearnKit.plot_box(picture)
+		p._wipe = 0.0
+		p._waiting = true
+	if has_lines:
+		p.add_child(p._full)
+		p._lines = LearnLines.new()
+		p._lines.show_chart(picture)
+		p.add_child(p._lines)
+	elif is_chart:
 		p.add_child(p._layer(picture + "-empty"))
 		p._clip = Control.new()
 		p._clip.clip_contents = true
 		p._clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(p._clip)
 		p._clip.add_child(p._full)
-		p._wipe = 0.0
-		p._waiting = true
 	else:
 		p.add_child(p._full)
 	p.resized.connect(p._place)
+	if has_lines:
+		p.mouse_exited.connect(func(): p._lines.point_at(Vector2(-999, -999)))
 	return p
 
 func _layer(file: String) -> TextureRect:
@@ -77,6 +90,10 @@ func _place() -> void:
 		if child is TextureRect:
 			child.size = box
 	_full.size = box
+	if _lines:
+		_lines.size = box
+		_lines.plot = Rect2(data_box.position * box, data_box.size * box)
+		_lines.queue_redraw()
 	for p in _pins:
 		var node: Control = p["node"]
 		var want: Vector2 = node.get_combined_minimum_size()
@@ -85,6 +102,9 @@ func _place() -> void:
 	_show_wipe()
 
 func _show_wipe() -> void:
+	if _lines:
+		_lines.part = _wipe
+		_lines.queue_redraw()
 	if _clip == null:
 		return
 	# the picture has a margin on the left, so start the wipe where the data starts
@@ -121,5 +141,7 @@ func play() -> void:
 				tw.tween_callback(node.poke)
 
 func _gui_input(event: InputEvent) -> void:
-	if _clip != null and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if _lines and event is InputEventMouseMotion:
+		_lines.point_at(event.position)
+	if (_clip or _lines) and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		play()

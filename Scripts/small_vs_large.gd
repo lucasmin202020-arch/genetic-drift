@@ -1,753 +1,121 @@
-extends DriftPreset
+extends TwoDishes
 
-# ===========================================================================
-#  PRESET: SMALL vs LARGE
-#
-#  Two isolated populations run at the same time from identical starting
-#  frequencies (33/33/33). The only difference between them is SIZE.
-#
-#    LEFT  pen = SMALL  (9 blobs)
-#    RIGHT pen = LARGE  (27 blobs)
-#
-#  THE LESSON: drift strength scales as 1/N. The small population swings
-#  wildly and usually fixes within a couple of minutes; the large one barely
-#  budges. Running them side by side means the contrast does the teaching.
-#
-#  WHY THE PENS ARE DIFFERENT SIZES:
-#  Each pen's AREA is proportional to its population, so both have the SAME
-#  density of blobs. With equal-sized pens the large population would have
-#  far more encounters per individual and breed faster, which would confound
-#  the experiment. Matching density isolates population size as the only
-#  variable.
-#
-#  The small pen is made SHORTER as well as narrower, rather than a tall
-#  slim corridor — same area either way, but the squarer shape gives the
-#  blobs room to actually move around.
-#
-#  WHAT CHANGED IN THE OVERLAY:
-#  The pens used to be split by a grey hatched slab. It read as a piece of
-#  unexplained scenery, so it's gone — the pens are now separated by a plain
-#  air gap. The walls that stop blobs crossing are still there, just
-#  invisible, which is how every other preset already worked.
-#  Each pen also draws a stacked frequency bar along its bottom edge, the
-#  same one Parallel Worlds uses, so a glance tells you each pen's makeup
-#  without reading the side panel.
-#
-#  NOTE ON _set_gated_visible: this class replaces the base version rather
-#  than extending it, so it shows the help button itself.
-#
-#  SETUP:
-#    1. Open CoinFlip.tscn -> Scene -> "Save Scene As..." -> SmallVsLarge.tscn
-#    2. Select the ROOT node of the NEW scene (check the tab!)
-#    3. Clear coin_flip.gd, attach small_vs_large.gd.
-#    4. Confirm Blob Scene + the 5 textures are assigned. Save at once.
-# ===========================================================================
+# LESSON 3: SMALL VS LARGE
+# 9 blobs next to 27, same mix, same crowding. Each dish's floor matches the
+# number of blobs it holds, so size is the only thing that differs.
 
-# --- POPULATION SIZES (both divisible by 3 -> both start at exactly 33/33/33) ---
-const POP_SIZES := [9, 27]         # starting blobs
-# Caps sit above the starting counts, keeping the same 1:3 ratio. If a pen
-# starts full, no baby can be born until somebody dies — a whole lifespan of
-# nothing happening right after the blobs mature. The headroom means births
-# begin the moment everyone is an adult.
-const POP_CAPS := [12, 36]
-const POP_NAMES := ["Small", "Large"]
+const CAPS := [12, 36]
+const RADIUS := 304.0
 
-# --- LAYOUT ---
-const PEN_GAP := 18.0          # plain empty space between the pens
-const WALL_T := 24.0           # physics wall thickness (invisible)
-const EDGE_MARGIN := 16.0      # gap from the lab edge
-const LABEL_STRIP := 34.0      # room above the pens for their name plates
-const SMALL_WIDTH_FRAC := 0.34 # how much of the usable width the small pen gets
-const BAR_H := 9.0             # stacked frequency bar inside each pen
+var _said: Array = [false, false]
+var _first_settled := false
 
-# Blobs are shrunk from the usual 0.10/0.15 so both pens stay uncrowded.
-const BLOB_SPAWN_SCALE := 0.075
-const BLOB_MATURE_SCALE := 0.11
-
-# --- DRAW ORDER ---
-# The lab background is a UI node at z 0. The overlay sits above it, the
-# blobs above that.
-const Z_OVERLAY := 1
-const Z_BLOB := 5
-
-# --- ARENA ---
-var lab_rect: Rect2 = Rect2()
-var regions: Array = []          # [Rect2 small, Rect2 large]
-var overlay: RegionOverlay = null
-var arena_ready: bool = false
-
-# --- PER-POPULATION STATE ---
-var pop_start_counts: Array = [[0, 0, 0], [0, 0, 0]]
-var pop_start_totals: Array = [0, 0]
-var pop_resolved: Array = [false, false]
-var pop_fixed_announced: Array = [false, false]
-var first_fix_caption_shown: bool = false
-
-# --- PER-POPULATION UI ---
-var pop_graphs: Array = []
-var pop_bar_fills: Array = []
-var pop_bar_labels: Array = []
-var dual_ui_nodes: Array = []
-
-const ACCENTS := [Color(0.95, 0.72, 0.35), Color(0.45, 0.72, 0.98)]
-const TRACK_W := 96.0
-const TRACK_H := 15.0
-const MINI_GRAPH_H := 84.0
-
-# ===========================================================================
-#  REGION OVERLAY
-#  Draws the two pens: floor, border, name plate above, and the stacked
-#  frequency bar along the bottom inside edge. Nothing is drawn between the
-#  pens — the empty space is what says "these two can't reach each other".
-# ===========================================================================
-class RegionOverlay extends Node2D:
-	var preset = null
-	var regions: Array = []
-	var titles: Array = []
-	var accents: Array = []
-	var bar_height: float = 9.0
-
-	func _draw():
-		if regions.size() < 2:
-			return
-		var font := ThemeDB.fallback_font
-
-		for i in range(2):
-			var r: Rect2 = regions[i]
-			var col: Color = accents[i]
-
-			# pen floor, then one clean border
-			draw_rect(r, Color(0.145, 0.148, 0.178, 1.0), true)
-			draw_rect(r, Color(col.r, col.g, col.b, 0.9), false, 2.0)
-
-			# name plate sits ABOVE the pen so no blob can ever cover it
-			var txt: String = titles[i]
-			var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			var chip := Rect2(r.position.x, r.position.y - 30.0, tw + 24.0, 25.0)
-			var cs := StyleBoxFlat.new()
-			cs.bg_color = Color(col.r, col.g, col.b, 0.16)
-			cs.border_color = Color(col.r, col.g, col.b, 0.85)
-			cs.set_border_width_all(1)
-			cs.set_corner_radius_all(6)
-			draw_style_box(cs, chip)
-			draw_string(font, Vector2(chip.position.x + 12.0, chip.position.y + 18.0),
-				txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(col.r, col.g, col.b, 1.0))
-
-			_draw_freq_bar(i, r)
-
-	# Each colour's width is its share of that pen right now — a live pie
-	# chart laid flat. Identical to the bar MultiPen draws, so the two
-	# families of preset read the same way.
-	func _draw_freq_bar(i: int, r: Rect2):
-		if preset == null or r.size.x < 24.0:
-			return
-		var counts: Array = preset._pop_counts(i)
-		var total: int = 0
-		for c in counts:
-			total += int(c)
-
-		var bar := Rect2(r.position.x + 4.0, r.end.y - bar_height - 4.0,
-			r.size.x - 8.0, bar_height)
-		draw_rect(bar, Color(0.09, 0.09, 0.115), true)
-
-		if total > 0:
-			var x: float = bar.position.x
-			for c in range(3):
-				var seg_w: float = bar.size.x * (float(counts[c]) / float(total))
-				if seg_w > 0.5:
-					draw_rect(Rect2(x, bar.position.y, seg_w, bar.size.y),
-						preset.preset_color_tints[c], true)
-				x += seg_w
-
-		draw_rect(bar, Color(0.30, 0.31, 0.37), false, 1.0)
-
-# ---------------------------------------------------------------------------
-#  SETUP
-# ---------------------------------------------------------------------------
-func _ready():
-	p_start_mix = [3, 3, 3]        # unused (we spawn per pen) but kept sane
-	p_max_pop = 9999               # real caps are enforced per population
-	p_lifespan = 34.0
-	p_time_cap = 165.0
-	p_speed_index = 3
-	super._ready()
-	inspector_show_all_traits = false
-	_hide_inherited_tracker()
-	# Deferred so the UI panel has been laid out and we can measure the
-	# real lab area from it.
-	_setup_arena.call_deferred()
-
-func _setup_arena():
-	if arena_ready:
-		return
-	arena_ready = true
-	_compute_lab_rect()
-	_compute_regions()
-	_build_overlay()
-	_build_region_walls()
-
-# The usable lab area is everything left of the side panel and below the
-# population read-out. Measured at runtime instead of hard-coded, so it fills
-# whatever space the window actually gives us.
-func _compute_lab_rect():
-	var vp := get_viewport_rect().size
-	var right: float = vp.x
-	var panel = get_node_or_null("UIPanel")
-	if panel and panel is Control:
-		right = panel.global_position.x
-	var top := 46.0
-	var pop = get_node_or_null("PopLabel")
-	if pop and pop is Control:
-		top = pop.global_position.y + pop.size.y + 12.0
-	lab_rect = Rect2(
-		EDGE_MARGIN,
-		top + LABEL_STRIP,
-		max(200.0, right - EDGE_MARGIN * 2.0),
-		max(200.0, vp.y - top - LABEL_STRIP - EDGE_MARGIN)
-	)
-	world_bounds = lab_rect
-	if inspector:
-		inspector.bounds = lab_rect
-
-# Areas are proportional to population (equal density). The small pen takes a
-# fixed share of the WIDTH and then gets whatever HEIGHT makes its area come
-# out right — which keeps it a comfortable box rather than a slim corridor.
-func _compute_regions():
-	var usable_w: float = lab_rect.size.x - PEN_GAP
-	var w_small: float = usable_w * SMALL_WIDTH_FRAC
-	var w_large: float = usable_w - w_small
-	var h: float = lab_rect.size.y
-
-	var area_large: float = w_large * h
-	var area_small: float = area_large * (float(POP_CAPS[0]) / float(POP_CAPS[1]))
-	var h_small: float = min(h, area_small / w_small)
-
-	regions = [
-		Rect2(lab_rect.position.x, lab_rect.position.y + (h - h_small) * 0.5,
-			w_small, h_small),
-		Rect2(lab_rect.position.x + w_small + PEN_GAP, lab_rect.position.y,
-			w_large, h),
+func _plan() -> void:
+	var small := RADIUS * sqrt(float(CAPS[0]) / float(CAPS[1]))
+	dishes = [
+		LabDish.round_dish(Vector2(187, 502), small).holds(CAPS[0], [3, 3, 3], "Small", Color("ffc85c")),
+		LabDish.round_dish(Vector2(525, 246), RADIUS).holds(CAPS[1], [9, 9, 9], "Large", Color("8fd0ff")),
 	]
+	young_scale = 0.075
+	adult_scale = 0.11
+	lifespan = 34.0
+	time_limit = 165.0
+	props = [["microscope", Vector2(752, 590), 0.52], ["flask", Vector2(610, 604), 0.5], ["scissors-0", Vector2(452, 588), 0.42]]
 
-func _build_overlay():
-	overlay = RegionOverlay.new()
-	overlay.preset = self
-	overlay.regions = regions
-	overlay.accents = ACCENTS
-	overlay.bar_height = BAR_H
-	overlay.titles = [
-		"SMALL — up to %d blobs" % POP_CAPS[0],
-		"LARGE — up to %d blobs" % POP_CAPS[1],
-	]
-	overlay.z_index = Z_OVERLAY
-	add_child(overlay)
-	overlay.queue_redraw()
+func _title() -> String: return "Small vs Large"
+func _question() -> String: return "Why does group size change how fast drift works?"
+func _takeaway() -> String: return "Drift is [b]fast and wild[/b] in small groups, slow and steady in big ones."
+func _start_picture() -> String: return "dish-mix"
 
-# Solid walls around BOTH pens keep the populations genuinely isolated —
-# no blob can cross the gap, so they can never interbreed. The walls are
-# invisible; the empty space between the pens is the visual cue.
-func _build_region_walls():
-	for r in regions:
-		_wall(Vector2(r.position.x + r.size.x * 0.5, r.position.y - WALL_T * 0.5),
-			Vector2(r.size.x + WALL_T * 2.0, WALL_T))                       # top
-		_wall(Vector2(r.position.x + r.size.x * 0.5, r.end.y + WALL_T * 0.5),
-			Vector2(r.size.x + WALL_T * 2.0, WALL_T))                       # bottom
-		_wall(Vector2(r.position.x - WALL_T * 0.5, r.position.y + r.size.y * 0.5),
-			Vector2(WALL_T, r.size.y))                                      # left
-		_wall(Vector2(r.end.x + WALL_T * 0.5, r.position.y + r.size.y * 0.5),
-			Vector2(WALL_T, r.size.y))                                      # right
+func _on_new_run() -> void:
+	_said = [false, false]
+	_first_settled = false
 
-func _wall(centre: Vector2, size: Vector2):
-	var body := StaticBody2D.new()
-	var col := CollisionShape2D.new()
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	col.shape = shape
-	body.add_child(col)
-	body.position = centre
-	add_child(body)
-
-func _hide_inherited_tracker():
-	var ts = get_node_or_null("UIPanel/VBox/TrackerScroll")
-	if ts:
-		ts.visible = false
-
-func _fit_tracker_height():
-	pass   # the inherited tracker isn't used here
-
-# The pen bars are live, so the overlay has to be redrawn as the run goes.
-func _process(delta):
-	super._process(delta)
-	if overlay and simulation_running:
-		overlay.queue_redraw()
-
-# ---------------------------------------------------------------------------
-#  SCENARIO TEXT
-# ---------------------------------------------------------------------------
-func _preset_title() -> String:
-	return "Small vs Large"
-
-# One sentence. Shown above the lab for the whole run and on the results card.
-func _takeaway_line() -> String:
-	return "Drift is fast and wild in small populations, slow and steady in large ones."
-
-func _science_bbcode() -> String:
-	return (
-		"[b]Small populations drift hard; large ones barely move.[/b]\n"
-		+ "Each generation is a random sample of the last. Flip 10 coins and 7 heads is normal; flip 1,000 and 700 is impossible. "
-		+ "One lucky birth swings a small pen a lot and a large pen hardly at all."
-	)
-
-# The full write-up + sources. "Read more" on the intro card; Why tab in About.
-func _science_long_bbcode() -> String:
-	return (
-		"Genetic drift happens in every finite population, but its strength depends heavily on how many individuals there are. The reason is sampling. Each generation's alleles are a random draw from the previous generation's, and small samples are noisy: flip a coin 10 times and getting 7 heads is unremarkable, but flip it 1,000 times and getting 700 heads is essentially impossible. A small population is the 10-flip case. A large one is the 1,000-flip case.\n\n"
-		+ "Put concretely: if one individual in a population of 10 dies without offspring, a tenth of the gene pool vanishes in a single event. In a population of 100, the same accident removes one percent. Each chance event moves allele frequencies far more in a small population, so the frequencies swing widely from generation to generation. In a large population those same accidents mostly cancel out, and the frequencies stay close to where they started.\n\n"
-		+ "This also changes how long drift takes to finish. The expected time for a neutral allele to reach fixation grows in proportion to population size — roughly four times the population size, in generations, for a diploid population. A tiny population can fix an allele in a handful of generations; a population of millions may not fix a neutral allele for longer than the species exists.\n\n"
-		+ "The rule is the reason conservation biologists treat small population size as a danger in itself, separate from any immediate threat. Below a few dozen breeding individuals, drift strips away genetic variation faster than mutation can replace it, and that variation is what a population needs to adapt when its environment changes.\n\n"
-		+ "[i]Sources: Biology LibreTexts, \"Genetic Drift\" (Raven 12th ed. §20.9.2); Khan Academy, \"Genetic drift\" (AP Biology, Population genetics); UC Berkeley Understanding Evolution, \"Genetic drift\"; Kimura, M. & Ohta, T. (1969), \"The average number of generations until fixation of a mutant gene in a finite population\", Genetics 61(3): 763–771.[/i]"
-	)
-
-# Shown on the intro card and, on demand, in the About popup's How tab.
-func _howto_bbcode() -> String:
-	return (
-		"[b]How it works[/b]\n"
-		+ "•  Small pen: 9 blobs (cap 12). Large pen: 27 (cap 36). Same crowding.\n"
-		+ "•  Both start a third of each color. Color does nothing.\n"
-		+ "•  The run ends when both pens settle, or time runs out.\n\n"
-		+ "[b]What to do[/b]\n"
-		+ "1.  Predict which pen settles on one color first.\n"
-		+ "2.  Watch the two bottom bars for 20 seconds. Which moves more?\n"
-		+ "3.  Run it three times. Compare each pen's total drift."
-	)
-
-func _preset_questions() -> Array:
+func _start_page() -> Array:
 	return [
-		"Which pen reaches a single color first — the small one or the large one?",
-		"In which pen is the winning color easier to predict in advance?",
-		"Both pens use identical rules and identical odds. So why should size change anything at all?",
+		LearnKit.trio([
+			["blob-r1@66 blob-g1@66 blob-b1@66", "Small dish: 9 blobs", "Room for 12"],
+			["blob-r1 blob-g1 blob-b1 blob-r1 blob-g1", "Large dish: 27 blobs", "Room for 36"],
+		], 84),
+		LearnKit.rich("Both dishes start with the same mix, a third of each color, and both are equally crowded. The [b]only[/b] difference is how many blobs live there.", 19),
 	]
 
-# ---------------------------------------------------------------------------
-#  SIDE PANEL — two mini trackers, each with its own graph
-# ---------------------------------------------------------------------------
-func _build_graph():
-	var vbox = get_node_or_null("UIPanel/VBox")
-	if not vbox:
-		return
-
-	pop_graphs.clear()
-	pop_bar_fills.clear()
-	pop_bar_labels.clear()
-	dual_ui_nodes.clear()
-
-	for i in range(2):
-		if i == 1:
-			var sep := HSeparator.new()
-			vbox.add_child(sep)
-			dual_ui_nodes.append(sep)
-
-		var head := Label.new()
-		head.text = "%s pen — up to %d" % [POP_NAMES[i], POP_CAPS[i]]
-		head.add_theme_font_size_override("font_size", 15)
-		head.add_theme_color_override("font_color", ACCENTS[i])
-		vbox.add_child(head)
-		dual_ui_nodes.append(head)
-
-		var fills: Array = []
-		var labels: Array = []
-		var bars := VBoxContainer.new()
-		bars.add_theme_constant_override("separation", 4)
-		vbox.add_child(bars)
-		dual_ui_nodes.append(bars)
-
-		for c in range(3):
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 7)
-			bars.add_child(row)
-
-			var swatch := ColorRect.new()
-			swatch.color = preset_color_tints[c]
-			swatch.custom_minimum_size = Vector2(11, TRACK_H)
-			row.add_child(swatch)
-
-			var track := ColorRect.new()
-			track.color = Color(0.20, 0.20, 0.25)
-			track.custom_minimum_size = Vector2(TRACK_W, TRACK_H)
-			row.add_child(track)
-
-			var fill := ColorRect.new()
-			fill.color = preset_color_tints[c]
-			fill.position = Vector2.ZERO
-			fill.size = Vector2(0, TRACK_H)
-			track.add_child(fill)
-			fills.append(fill)
-
-			var lbl := Label.new()
-			lbl.text = "33% (0)"
-			lbl.add_theme_font_size_override("font_size", 13)
-			lbl.custom_minimum_size = Vector2(74, 0)
-			row.add_child(lbl)
-			labels.append(lbl)
-
-		pop_bar_fills.append(fills)
-		pop_bar_labels.append(labels)
-
-		var g = DriftPreset.FreqGraph.new()
-		g.maturity_time = MATURATION_TIME
-		g.custom_minimum_size = Vector2(0, MINI_GRAPH_H)
-		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vbox.add_child(g)
-		pop_graphs.append(g)
-		dual_ui_nodes.append(g)
-
-	for n in dual_ui_nodes:
-		n.visible = false
-
-func _set_gated_visible(vis: bool):
-	for p in gated_node_paths:
-		var n = get_node_or_null(p)
-		if n:
-			n.visible = false      # commands + inherited tracker stay hidden
-	_hide_playground_only_controls()
-	_set_hud_visible(vis)          # About / Info buttons + goal strip — base isn't called
-	if caption_box:
-		caption_box.visible = vis
-	for n in dual_ui_nodes:
-		if is_instance_valid(n):
-			n.visible = vis
-
-# ---------------------------------------------------------------------------
-#  POPULATION HELPERS
-# ---------------------------------------------------------------------------
-func _pop_alive(i: int) -> Array:
-	return blobs.filter(func(b):
-		return is_instance_valid(b) and not b.is_dying and b.get_meta("pop", -1) == i)
-
-func _pop_counts(i: int) -> Array:
-	var counts: Array = [0, 0, 0]
-	for b in _pop_alive(i):
-		counts[b.color_trait] += 1
-	return counts
-
-func _pop_colors_present(i: int) -> int:
-	var n := 0
-	for c in _pop_counts(i):
-		if c > 0:
-			n += 1
-	return n
-
-func _region_of(pos: Vector2) -> int:
-	if regions.size() < 2:
-		return 0
-	for i in range(regions.size()):
-		if regions[i].grow(WALL_T).has_point(pos):
-			return i
-	var d0: float = pos.distance_to(regions[0].get_center())
-	var d1: float = pos.distance_to(regions[1].get_center())
-	return 0 if d0 < d1 else 1
-
-# ---------------------------------------------------------------------------
-#  RUN CONTROL
-# ---------------------------------------------------------------------------
-func start_simulation():
-	if blob_scene == null:
-		push_error("SmallVsLarge: Blob Scene is not assigned on the root node.")
-		return
-	_setup_arena()   # no-op if already done; guarantees regions exist
-	simulation_running = true
-	sim_time = 0.0
-	births = 0
-	deaths = 0
-	ended = false
-	growth_done = false
-	mid_caption_shown = false
-	first_fix_caption_shown = false
-	pop_resolved = [false, false]
-	pop_fixed_announced = [false, false]
-	graph_sample_timer = 0.0
-	_clear_inspection()
-
-	for g in pop_graphs:
-		g.clear_samples()
-
-	_set_gated_visible(true)
-	_spawn_both_populations()
-	set_blobs_paused(false)
-	update_tracker()
-
-	for i in range(2):
-		pop_start_counts[i] = _pop_counts(i)
-		pop_start_totals[i] = _pop_alive(i).size()
-
-	_set_caption("Growing up. Both pens start at 33/33/33 — no color is favoured in either one.")
-
-func _spawn_both_populations():
-	for i in range(2):
-		var per_color: int = POP_SIZES[i] / 3
-		var colors: Array = []
-		for c in range(3):
-			for k in range(per_color):
-				colors.append(c)
-		colors.shuffle()
-		for c in colors:
-			_spawn_in_region(i, c)
-
-func _spawn_in_region(pop_idx: int, color_idx: int):
-	var r: Rect2 = regions[pop_idx]
-	var m := 24.0
-	var blob = blob_scene.instantiate()
-	add_child(blob)
-	blob.global_position = Vector2(
-		randf_range(r.position.x + m, r.end.x - m),
-		randf_range(r.position.y + m, r.end.y - m)
-	)
-	_prepare_blob(blob, pop_idx)
-	blob.setup(FIXED_SHAPE, color_idx, FIXED_EYES,
-		[blob_tex_1, blob_tex_2, blob_tex_3], [eye_tex_1, eye_tex_2])
-	blob.lifespan = _rolled_lifespan()
-	blob.connect("reproduce", _on_blob_reproduce)
-	blob.connect("tree_exited", _on_blob_removed.bind(blob))
-	blobs.append(blob)
-
-# Shrink + tag + lift above the pen overlay.
-# Must run BEFORE setup(), which applies spawn_scale to the node.
-func _prepare_blob(blob, pop_idx: int):
-	blob.spawn_scale = BLOB_SPAWN_SCALE
-	blob.mature_scale = BLOB_MATURE_SCALE
-	blob.z_index = Z_BLOB
-	blob.set_meta("pop", pop_idx)
-
-# Offspring belong to whichever pen they were born in, and each population
-# enforces its OWN cap. That cap is what makes this experiment work.
-func spawn_blob_from_parents(traits_a: Dictionary, traits_b: Dictionary, pos: Vector2):
-	var pop_idx := _region_of(pos)
-	if _pop_alive(pop_idx).size() >= POP_CAPS[pop_idx]:
-		return
-	var r: Rect2 = regions[pop_idx]
-	var blob = blob_scene.instantiate()
-	add_child(blob)
-	blob.global_position = Vector2(
-		clamp(pos.x, r.position.x + 12.0, r.end.x - 12.0),
-		clamp(pos.y, r.position.y + 12.0, r.end.y - 12.0)
-	)
-	_prepare_blob(blob, pop_idx)
-	var child_color: int = traits_a["color_trait"] if randf() > 0.5 else traits_b["color_trait"]
-	blob.setup(FIXED_SHAPE, child_color, FIXED_EYES,
-		[blob_tex_1, blob_tex_2, blob_tex_3], [eye_tex_1, eye_tex_2])
-	blob.lifespan = _rolled_lifespan()
-	blob.connect("reproduce", _on_blob_reproduce)
-	blob.connect("tree_exited", _on_blob_removed.bind(blob))
-	blobs.append(blob)
-	births += 1
-	if not simulation_running:
-		blob.set_physics_process(false)
-
-# ---------------------------------------------------------------------------
-#  LIVE DISPLAY
-# ---------------------------------------------------------------------------
-func _update_pop_label():
-	var pop_label = get_node_or_null("PopLabel")
-	if not pop_label:
-		return
-	var mins = int(sim_time) / 60
-	var secs = int(sim_time) % 60
-	pop_label.text = "Small: %d / %d     Large: %d / %d     Time: %d:%02d" % [
-		_pop_alive(0).size(), POP_CAPS[0],
-		_pop_alive(1).size(), POP_CAPS[1],
-		mins, secs
+func _guesses() -> Array:
+	return [
+		{"ask": "Which dish ends up with one color first?",
+			"picks": [["blob-r1", "Small"], ["dish-mix", "Large"], ["", "Same time"]],
+			"reply": func(k):
+				var s: bool = winner_of(0) >= 0
+				var l: bool = winner_of(1) >= 0
+				if not s and not l:
+					return [-1, "Neither dish got there this time. The small one usually does first."]
+				if s and l:
+					return [-1, "Both settled this time! Usually the small one is far ahead."]
+				var first := 0 if s else 1
+				return [1 if k == first else 0, "The [b]%s[/b] dish settled first%s." % ["small" if first == 0 else "large", "" if first == 0 else ", which is rare"]]},
+		{"ask": "Whose final mix is easier to guess?",
+			"picks": [["blob-r1", "Small"], ["dish-mix", "Large"]],
+			"reply": func(k): return [1 if k == 1 else 0, "The [b]large[/b] one. It stays close to where it started."]},
+		{"ask": "Same rules in both. So why does size matter?",
+			"picks": [["", "Big groups are stronger"], ["", "One blob counts for more"]],
+			"reply": func(k): return [1 if k == 1 else 0, "Among 9 blobs, one lucky birth is a big deal. Among 27 it barely shows."]},
 	]
 
-func update_tracker():
+func _narrate() -> void:
 	for i in range(2):
-		if i >= pop_bar_fills.size():
+		if _said[i] or (colors_left(i) > 1):
 			continue
-		var counts := _pop_counts(i)
-		var total := 0
-		for c in counts:
-			total += c
-		var lead := 0
-		for c in range(3):
-			if counts[c] > counts[lead]:
-				lead = c
-		for c in range(3):
-			var pct := 0.0
-			if total > 0:
-				pct = float(counts[c]) / float(total)
-			pop_bar_fills[i][c].size = Vector2(pct * TRACK_W, TRACK_H)
-			var lbl: Label = pop_bar_labels[i][c]
-			lbl.text = "%d%% (%d)" % [int(round(pct * 100)), counts[c]]
-			lbl.add_theme_color_override("font_color",
-				Color(1.0, 0.85, 0.2) if (total > 0 and c == lead and counts[c] > 0)
-				else Color(0.86, 0.86, 0.90))
-
-func _sample_graph(delta):
-	if pop_graphs.is_empty():
+		_said[i] = true
+		var who: String = ["small", "large"][i]
+		if alive_in(i).is_empty():
+			say("The %s dish died out. Tiny groups don't just swing around, they can vanish." % who, "puddle-b")
+		elif not _first_settled:
+			_first_settled = true
+			say("The %s dish is all %s now! Look at the %s one. Same rules, and it has hardly moved." % [who, NAMES[winner_of(i)].to_lower(), ["large", "small"][i]], LabUI.BLOB_PICS[winner_of(i)])
+		else:
+			say("The %s dish settled too. It just took a lot longer." % who, LabUI.BLOB_PICS[winner_of(i)])
 		return
-	graph_sample_timer += delta
-	if graph_sample_timer < GRAPH_SAMPLE_INTERVAL:
-		return
-	graph_sample_timer = 0.0
-	for i in range(2):
-		var counts := _pop_counts(i)
-		var total: int = _pop_alive(i).size()
-		var pcts: Array = [0.0, 0.0, 0.0]
-		if total > 0:
-			for c in range(3):
-				pcts[c] = float(counts[c]) / float(total) * 100.0
-		pop_graphs[i].add_sample(sim_time, pcts)
+	if not middle_said and sim_time > GROW_UP + 16.0:
+		middle_said = true
+		say("Compare the two graphs. The small dish jumps around. The large one stays near a third each.")
 
-# ---------------------------------------------------------------------------
-#  NARRATION
-# ---------------------------------------------------------------------------
-func _check_captions():
-	if not growth_done:
-		return
+func _verdict() -> Dictionary:
+	var s := int(round(drift_of(0)))
+	var l := int(round(drift_of(1)))
+	var words := "The small dish %s. The large dish %s.\n\nThey started exactly the same. A few lucky births swing a small group a lot. In a big group they mostly cancel out." % [_state_of(0), _state_of(1)]
+	if s > l:
+		return {"title": "The small dish moved more!", "picture": "blob-r1", "words": words}
+	return {"title": "Surprise! The large dish moved more", "picture": "dish-mix",
+		"words": words + " This run was an exception. Try it again and you'll probably see the usual pattern."}
 
-	for i in range(2):
-		var alive_n: int = _pop_alive(i).size()
-		var present: int = _pop_colors_present(i)
-		if alive_n == 0 and not pop_fixed_announced[i]:
-			pop_fixed_announced[i] = true
-			pop_resolved[i] = true
-			_set_caption("The %s pen died out entirely. Small populations aren't just unstable — they can vanish." % POP_NAMES[i].to_lower())
-			return
-		if present == 1 and not pop_fixed_announced[i]:
-			pop_fixed_announced[i] = true
-			pop_resolved[i] = true
-			var other: int = 1 - i
-			if not first_fix_caption_shown:
-				first_fix_caption_shown = true
-				_set_caption("The %s pen is FIXED — one color, everything else gone.\n\nNow look at the %s pen. Same rules, same odds, barely moved." % [
-					POP_NAMES[i].to_lower(), POP_NAMES[other].to_lower()])
-			else:
-				_set_caption("The %s pen has fixed too — it just took far longer." % POP_NAMES[i].to_lower())
-			return
+func _facts() -> Array:
+	return [["chart", "%d%%" % int(round(drift_of(0))), "how far the small dish moved"], ["chart", "%d%%" % int(round(drift_of(1))), "how far the large dish moved"],
+		["clock", LabUI.clock(sim_time), "run time"], ["egg", str(births), "babies born"]]
 
-	if not mid_caption_shown and sim_time > MATURATION_TIME + 16.0:
-		mid_caption_shown = true
-		_set_caption("Compare the two bottom bars. The small pen's slides around; the large pen's barely moves off thirds.")
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the dishes work"),
+		LearnKit.trio([
+			["dish-mix", "Two sealed dishes", "9 blobs and 27 blobs. Nobody can cross."],
+			["blob-g1", "Same crowding", "The small dish is smaller, so both feel equally full."],
+			["hourglass", "The end", "The run stops when both settle, or when time is up."],
+		], 96),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Guess which dish settles on one color first.\n[b]2.[/b]  Watch both graphs for 20 seconds. Which one jumps more?\n[b]3.[/b]  Run it three times and compare how far each dish moved.", 19),
+	]
 
-# ---------------------------------------------------------------------------
-#  END CONDITIONS
-# ---------------------------------------------------------------------------
-func _check_end():
-	for i in range(2):
-		if _pop_alive(i).size() == 0 or _pop_colors_present(i) <= 1:
-			pop_resolved[i] = true
-
-	if (pop_resolved[0] and pop_resolved[1]) or sim_time >= p_time_cap:
-		_finish(_dual_summary())
-
-func _dual_summary() -> String:
-	var d_small: float = _drift_distance(0)
-	var d_large: float = _drift_distance(1)
-	var s_state := _pop_state_text(0)
-	var l_state := _pop_state_text(1)
-
-	var head := "[b]The small pen moved %.0f%%. The large pen moved %.0f%%.[/b]" % [d_small, d_large]
-	if d_small <= d_large:
-		head = "[b]This time the small pen moved %.0f%% and the large pen %.0f%%.[/b]\n\nThat's the exception, not the rule — drift is random, so any single run can surprise you. Run it again and the usual pattern should show." % [d_small, d_large]
-
-	return "%s\n\nBoth pens started identical. The only difference was [b]how many blobs there were[/b].\n\n•  Small (%d): %s\n•  Large (%d): %s\n\nDrift strength scales as [b]1 ÷ population size[/b]: a few chance births swing a small pen hard, while in a large pen they average out." % [
-		head, POP_CAPS[0], s_state, POP_CAPS[1], l_state]
-
-func _pop_state_text(i: int) -> String:
-	var alive_n: int = _pop_alive(i).size()
-	if alive_n == 0:
-		return "died out completely"
-	var present: int = _pop_colors_present(i)
-	if present == 1:
-		var counts := _pop_counts(i)
-		for c in range(3):
-			if counts[c] > 0:
-				return "%s reached 100%% — fixed" % preset_color_names[c]
-	return "still has %d colors" % present
-
-# How far the composition shifted from its starting point, 0-100.
-# Half the total absolute change, so a complete turnover reads as 100.
-func _drift_distance(i: int) -> float:
-	if pop_start_totals[i] == 0:
-		return 0.0
-	var end_counts := _pop_counts(i)
-	var end_total: int = _pop_alive(i).size()
-	if end_total == 0:
-		return 100.0
-	var sum := 0.0
-	for c in range(3):
-		var s: float = float(pop_start_counts[i][c]) / float(pop_start_totals[i]) * 100.0
-		var e: float = float(end_counts[c]) / float(end_total) * 100.0
-		sum += abs(e - s)
-	return sum * 0.5
-
-# ---------------------------------------------------------------------------
-#  RESULTS CARD — side-by-side comparison of both pens
-# ---------------------------------------------------------------------------
-func _build_comparison():
-	for child in compare_box.get_children():
-		child.queue_free()
-
-	for i in range(2):
-		var head := Label.new()
-		head.text = "%s pen (up to %d blobs)" % [POP_NAMES[i], POP_CAPS[i]]
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		head.add_theme_font_size_override("font_size", 15)
-		head.add_theme_color_override("font_color", ACCENTS[i])
-		compare_box.add_child(head)
-
-		var end_counts := _pop_counts(i)
-		var end_total: int = _pop_alive(i).size()
-
-		for c in range(3):
-			var s_pct := 0
-			var e_pct := 0
-			if pop_start_totals[i] > 0:
-				s_pct = int(round(float(pop_start_counts[i][c]) / float(pop_start_totals[i]) * 100.0))
-			if end_total > 0:
-				e_pct = int(round(float(end_counts[c]) / float(end_total) * 100.0))
-
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			compare_box.add_child(row)
-
-			var swatch := ColorRect.new()
-			swatch.color = preset_color_tints[c]
-			swatch.custom_minimum_size = Vector2(15, 15)
-			var sw := CenterContainer.new()
-			sw.custom_minimum_size = Vector2(24, 0)
-			sw.add_child(swatch)
-			row.add_child(sw)
-
-			var name_lbl := Label.new()
-			name_lbl.text = preset_color_names[c]
-			name_lbl.custom_minimum_size = Vector2(64, 0)
-			name_lbl.add_theme_font_size_override("font_size", 15)
-			row.add_child(name_lbl)
-
-			var arrow := "─"
-			var col := Color(0.80, 0.80, 0.84)
-			if e_pct > s_pct:
-				arrow = "▲"
-				col = Color(0.45, 0.95, 0.5)
-			elif e_pct < s_pct:
-				arrow = "▼"
-				col = Color(1.0, 0.45, 0.45)
-
-			var val := Label.new()
-			val.text = "%d%%   →   %d%%   %s" % [s_pct, e_pct, arrow]
-			val.add_theme_font_size_override("font_size", 15)
-			val.add_theme_color_override("font_color", col)
-			row.add_child(val)
-
-		var dist := Label.new()
-		var d: float = _drift_distance(i)
-		dist.text = "Total drift: %.0f%%" % d
-		dist.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		dist.add_theme_font_size_override("font_size", 16)
-		dist.add_theme_color_override("font_color",
-			Color(1.0, 0.62, 0.42) if d >= 25.0 else Color(0.55, 0.88, 0.62))
-		compare_box.add_child(dist)
-
-		if i == 0:
-			compare_box.add_child(HSeparator.new())
+func _why() -> Array:
+	return [
+		LearnKit.rich("Flip a {coin} coin 10 times and 7 heads is no surprise. Flip it 1,000 times and 700 heads basically never happens. Small samples are wild, big samples are steady.", 19),
+		LearnKit.rich("Every generation is a sample of the last one. So if one blob out of 10 dies without babies, a [b]tenth[/b] of the group's genes go with it. In a group of 100, the same accident takes 1%.", 19),
+		LearnKit.chart_sizes(),
+		LearnKit.note("The same idea with even bigger differences: 8 blobs against 200."),
+		LearnKit.big("Small groups take [b]small samples[/b], and small samples are wild."),
+		LearnKit.rich("Size also decides how long it takes. The time until one version takes over grows with the size of the group. A tiny group can get there in a few generations. For a group of millions it can take longer than the species has existed.", 19),
+		LearnKit.beside("seal", "That's why biologists worry about small groups of animals. Below a few dozen parents, drift removes variety faster than new mutations can bring it back.", true, 130),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Kimura & Ohta 1969: how long it takes", "https://doi.org/10.1093/genetics/61.3.763"],
+			["OpenStax: How populations change", "https://openstax.org/books/biology-ap-courses/pages/19-2-population-genetics"],
+		]),
+	]

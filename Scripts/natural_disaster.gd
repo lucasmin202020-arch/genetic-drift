@@ -1,383 +1,267 @@
 extends DriftEvent
 
-# ===========================================================================
-#  EVENT: NATURAL DISASTER  (v2.1)
-#
-#  A zone of the lab is wiped out. The zone is blind to colour — but blobs
-#  are born next to their parents, so colours clump by accident, and a zone
-#  that selects on LOCATION therefore selects on colour anyway. Drift, not
-#  selection: the reds that died weren't worse, they were standing there.
-#
-#  The disaster REPEATS. Strike, the survivors breed back to size, the
-#  button re-arms, strike again. Finish whenever you like. Every strike is
-#  logged and marked on the graph.
-#
-#    - a ZONE SIZE slider (small / medium / large), so severity is a variable
-#    - while you're aiming, every blob inside the zone gets a RING, so you
-#      can see exactly who is about to die, not just a count
-#    - right-click cancels an armed zone
-#
-#  INTRO TEXT LAYOUT (v2.1)
-#  The start screen is three labelled sections: THE SCIENCE (sourced),
-#  HOW THIS SIMULATION WORKS (mechanics, flagged as not-biology), WHAT TO DO.
-#
-#  SETUP:
-#    1. Open Game.tscn -> Scene -> "Save Scene As..." -> NaturalDisaster.tscn
-#    2. Select the ROOT node "Game" — not the background sprite
-#    3. Clear game.gd, attach natural_disaster.gd.
-#    4. Confirm Blob Scene + the 5 textures are assigned. Save at once.
-# ===========================================================================
+# EVENT 3: NATURAL DISASTER
+# A meteor falls exactly where you aim and kills whoever stands there, whatever
+# their color. Families stand close together, so it still takes some colors
+# harder than others. Time stands still while the meteor falls: the blobs you
+# aimed at are the blobs it hits.
 
 const POP := 24
-const ZONE_SIZES := [Vector2(170, 140), Vector2(250, 210), Vector2(340, 280)]
-const ZONE_NAMES := ["Small", "Medium", "Large"]
-const Z_ZONE := 8                  # above the blobs, so the zone is readable
+const REACH := [90.0, 134.0, 181.0]          # same share of the dish as always
+const SIZES := ["Small", "Medium", "Large"]
 
-var zone_idx: int = 1
-var armed: bool = false
-var zone: Rect2 = Rect2()
-var zone_overlay: ZoneOverlay = null
-var flash_left: float = 0.0
+var size_index := 1
+var aiming := false
+var spot := DISH_AT
+var hit: Array = [0, 0, 0]
+var hit_all: Array = [0, 0, 0]
+var _aim: AimRing
+var _inside: Label
 
-var sl_zone: HSlider
-var lbl_zone: Label
-var lbl_contents: Label
+func _plan() -> void:
+	dishes = [LabDish.round_dish(DISH_AT, 400).holds(POP, [8, 8, 8])]
+	lifespan = 70.0
+	time_limit = 260.0
+	props = LabScenery.around_one_dish()
 
-var last_killed: Array = [0, 0, 0]
-var total_killed: Array = [0, 0, 0]
+func _title() -> String: return "Natural Disaster"
+func _question() -> String: return "Can something that ignores color still wipe out a color?"
+func _takeaway() -> String: return "A disaster kills by [b]place[/b], not by color, and the mix still changes."
+func _start_picture() -> String: return "meteor"
 
-# ===========================================================================
-#  ZONE OVERLAY
-#  The aiming rectangle, rings on everything inside it, and the flash.
-# ===========================================================================
-class ZoneOverlay extends Node2D:
-	var preset = null
-	var rect: Rect2 = Rect2()
-	var active: bool = false
-	var flash: float = 0.0
-	var flash_kills: int = 0           # shown as a big "−N" during the flash
-	var pulse: float = 0.0             # drives the aiming hint's breathing
+func _build_dishes() -> void:
+	super._build_dishes()
+	_aim = AimRing.new()
+	_aim.event = self
+	add_child(_aim)
 
-	const HINT_SIZE := 15
-	const KILL_SIZE := 34
-
-	func _draw():
-		var font := ThemeDB.fallback_font
-		if flash > 0.0:
-			# Impact: filled flash, an expanding ring, and the kill count.
-			# Beta: "clearer click feedback when you land a strike".
-			draw_rect(rect, Color(1.0, 0.35, 0.10, 0.55 * flash), true)
-			draw_rect(rect, Color(1.0, 0.60, 0.30, flash), false, 3.0)
-			var grow: float = (1.0 - flash) * 60.0
-			draw_rect(rect.grow(grow), Color(1.0, 0.55, 0.25, flash * 0.6), false, 2.0)
-			var txt: String = ("−%d" % flash_kills) if flash_kills > 0 else "MISS"
-			var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, KILL_SIZE).x
-			var pos := Vector2(rect.get_center().x - tw * 0.5,
-				rect.get_center().y + KILL_SIZE * 0.35 - (1.0 - flash) * 24.0)
-			draw_string(font, pos + Vector2(2, 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, KILL_SIZE,
-				Color(0, 0, 0, flash * 0.8))
-			draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, KILL_SIZE,
-				Color(1.0, 0.95, 0.85, flash))
-			return
-		if not active:
-			return
-
-		# Aiming hint, pinned under (or above) the zone so it's impossible to
-		# miss. Beta: "wasn't sure if I click the zone or the blobs".
-		var hint := "LEFT-CLICK to strike   ·   right-click to cancel"
-		var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_SIZE).x
-		var hy: float = rect.end.y + 22.0
-		if preset != null and hy + 10.0 > preset.world_bounds.end.y:
-			hy = rect.position.y - 12.0
-		var hx: float = rect.get_center().x - hw * 0.5
-		var a: float = 0.75 + 0.25 * sin(pulse * 5.0)
-		var pad := Rect2(hx - 10.0, hy - HINT_SIZE - 2.0, hw + 20.0, HINT_SIZE + 10.0)
-		draw_rect(pad, Color(0.08, 0.08, 0.10, 0.85), true)
-		draw_rect(pad, Color(1.0, 0.55, 0.30, a), false, 1.5)
-		draw_string(font, Vector2(hx, hy), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_SIZE,
-			Color(1.0, 0.80, 0.60, a))
-
-		draw_rect(rect, Color(1.0, 0.30, 0.15, 0.14), true)
-		draw_rect(rect, Color(1.0, 0.48, 0.28, 0.92), false, 2.0)
-
-		# corner ticks, so it reads as a target rather than a panel
-		var t := 14.0
-		var c := Color(1.0, 0.62, 0.35, 0.95)
-		draw_line(rect.position, rect.position + Vector2(t, 0), c, 3.0)
-		draw_line(rect.position, rect.position + Vector2(0, t), c, 3.0)
-		draw_line(Vector2(rect.end.x, rect.position.y),
-			Vector2(rect.end.x - t, rect.position.y), c, 3.0)
-		draw_line(Vector2(rect.end.x, rect.position.y),
-			Vector2(rect.end.x, rect.position.y + t), c, 3.0)
-		draw_line(Vector2(rect.position.x, rect.end.y),
-			Vector2(rect.position.x + t, rect.end.y), c, 3.0)
-		draw_line(Vector2(rect.position.x, rect.end.y),
-			Vector2(rect.position.x, rect.end.y - t), c, 3.0)
-		draw_line(rect.end, rect.end - Vector2(t, 0), c, 3.0)
-		draw_line(rect.end, rect.end - Vector2(0, t), c, 3.0)
-
-		# a ring on every blob that would die if you clicked right now
-		if preset == null:
-			return
-		for b in preset._alive():
-			if rect.has_point(b.global_position):
-				draw_arc(b.global_position, 26.0, 0.0, TAU, 32,
-					Color(1.0, 0.55, 0.30, 0.95), 2.5, true)
-
-func _ready():
-	p_start_mix = [8, 8, 8]
-	p_max_pop = POP
-	p_lifespan = 70.0              # long, so the run isn't about ageing
-	p_time_cap = 260.0
-	p_speed_index = 3
-	super._ready()
-	zone_overlay = ZoneOverlay.new()
-	zone_overlay.preset = self
-	zone_overlay.z_index = Z_ZONE
-	add_child(zone_overlay)
-
-func _preset_title() -> String:
-	return "Natural Disaster"
-
-# One sentence. Shown above the lab for the whole run and on the results card.
-func _takeaway_line() -> String:
-	return "A disaster kills by place, not by color — and still changes the color mix."
-
-func _science_bbcode() -> String:
-	return (
-		"[b]A disaster kills by [i]location[/i], not by trait. Because relatives cluster together, it still removes colors unevenly.[/b]\n"
-		+ "Being in the wrong spot isn't inherited, so the change is chance — that's drift, not selection."
-	)
-
-# The full write-up + sources. "Read more" on the intro card; Why tab in About.
-func _science_long_bbcode() -> String:
-	return (
-		"Genetic drift is driven by [b]sampling error[/b]: in every generation, which individuals happen to survive and reproduce is partly a matter of chance, and those accidents change allele frequencies with no regard to which alleles are better. A natural disaster that kills a large share of a population at random is the classic textbook trigger. A fire, flood, or eruption does not distinguish between genotypes, so no genotype survives it better than any other — and yet the survivors' allele frequencies can end up very different from the original population's.\n\n"
-		+ "Textbooks usually treat a disaster as a whole-population bottleneck. This scenario looks at something subtler. Real disasters are [i]local[/i]: they hit a place, not a genotype. And individuals are almost never spread evenly through a habitat. Offspring tend to live near their parents, so relatives — and the alleles they share — cluster in space. A disaster that only cares about [b]where[/b] you are will therefore remove alleles unevenly, purely because of that clustering.\n\n"
-		+ "This is still drift, not natural selection. Selection requires that an allele changes an individual's own chance of surviving or reproducing. Being in the wrong place when the disaster hits is not a heritable trait, so the alleles that are lost are lost by chance. That is the definition of drift. When biologists say drift is \"random\", they mean random with respect to genotype — not that every individual in a habitat faces exactly the same risk.\n\n"
-		+ "[i]Sources: UC Berkeley Understanding Evolution, \"Genetic drift\" and \"Bottlenecks and founder effects\"; OpenStax, Biology for AP Courses §19.2 Population Genetics; Khan Academy, \"Genetic drift\" (AP Biology, Population genetics).[/i]"
-	)
-
-# Shown on the intro card and, on demand, in the About popup's How tab.
-func _howto_bbcode() -> String:
-	return (
-		"[b]How it works[/b]\n"
-		+ "•  24 blobs, 8 per color. Offspring are born next to parents, so colors clump.\n"
-		+ "•  Press Arm → a zone follows your mouse. [b]Left-click to strike[/b], right-click to cancel.\n"
-		+ "•  Survivors breed back to 24, then you can strike again.\n\n"
-		+ "[b]What to do[/b]\n"
-		+ "1.  Arm and move the zone around — watch the color count change.\n"
-		+ "2.  Strike a clump of one color. Watch the bars.\n"
-		+ "3.  Strike an even mix. Compare the two in the log."
-	)
-
-func _preset_questions() -> Array:
+func _start_page() -> Array:
 	return [
-		"Before you arm it — do you expect the colors to be evenly spread out, or clumped?",
-		"If a strike kills 9 blobs, will it kill roughly 3 of each color? Why or why not?",
-		"The blobs that die aren't worse at anything. So is this selection, or is it drift?",
+		LearnKit.trio([
+			["dish-mix", "24 blobs", "Babies are born next to their parents, so colors clump."],
+			["meteor", "One meteor", "You aim it. It can't see color."],
+			["blob-b3", "Refill", "The survivors breed back to 24."],
+		], 96),
+		LearnKit.rich("Move the target around before you click, and watch how the mix inside it changes.", 19),
 	]
 
-# ---------------------------------------------------------------------------
-#  CONTROLS
-# ---------------------------------------------------------------------------
-func _repeat_mode() -> int:
-	return REPEAT_AFTER_RECOVERY
+func _guesses() -> Array:
+	return [
+		{"ask": "Are the colors spread evenly in the dish?",
+			"picks": [["", "Evenly"], ["", "In clumps"]],
+			"reply": func(k): return [1 if k == 1 else 0, "In clumps, because babies start life right next to their parents."]},
+		{"ask": "A meteor kills 9 blobs. Is that 3 of each color?",
+			"picks": [["", "Yes, about"], ["", "Often not"]],
+			"reply": func(k):
+				var n: int = hit_all[0] + hit_all[1] + hit_all[2]
+				if n == 0: return []
+				return [1 if k == 1 else 0, "Yours hit %s." % list_colors(hit_all)]},
+		{"ask": "The dead weren't worse at anything. So this is...",
+			"picks": [["crown", "Selection"], ["coin", "Drift"]],
+			"reply": func(k): return [1 if k == 1 else 0, "[b]Drift[/b]. Standing in the wrong place isn't something you inherit."]},
+	]
 
-func _fire_button_text() -> String:
-	return "Arm disaster  →  then click the lab" if fire_count == 0 else "Arm next strike"
+func _on_new_run() -> void:
+	aiming = false
+	hit = [0, 0, 0]
+	hit_all = [0, 0, 0]
+	super._on_new_run()
+	_show_inside()
 
-func _build_extra_controls(vb: VBoxContainer):
-	lbl_zone = Label.new()
-	lbl_zone.text = "Zone size: Medium"
-	lbl_zone.add_theme_font_size_override("font_size", 14)
-	lbl_zone.add_theme_color_override("font_color", Color(0.92, 0.92, 0.96))
-	vb.add_child(lbl_zone)
+func _build_controls() -> void:
+	add_slider("Meteor size", 0, 2, size_index, "meteor", func(v): return SIZES[int(v)]).changed.connect(
+		func(v: float): size_index = int(v))
+	_inside = LabUI.wrapped("", 14, Look.DIM, 750)
+	panel.body.add_child(_inside)
 
-	sl_zone = _labelled_slider(vb, "Small — Medium — Large", 0.0, 2.0, 1.0)
-	sl_zone.value_changed.connect(_on_zone_size_changed)
+func _button() -> Array:
+	return ["question", "Cancel"] if aiming else ["meteor", "Aim a meteor" if fired == 0 else "Aim another"]
 
-	lbl_contents = Label.new()
-	lbl_contents.text = ""
-	lbl_contents.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_contents.add_theme_font_size_override("font_size", 13)
-	lbl_contents.add_theme_color_override("font_color", Color(0.62, 0.62, 0.70))
-	vb.add_child(lbl_contents)
+func _repeat() -> int: return AGAIN_WHEN_FULL
 
-func _on_zone_size_changed(v: float):
-	zone_idx = clampi(int(round(v)), 0, 2)
-	if lbl_zone:
-		lbl_zone.text = "Zone size: %s" % ZONE_NAMES[zone_idx]
+func press_fire() -> void:
+	if aiming:
+		_stop_aiming()
+		say("Called off. Aim again whenever you like.")
+	elif phase == READY and not held and not ended:
+		aiming = true
+		spot = DISH_AT
+		say("Move the target over the dish and [b]click to drop the meteor[/b]. Right-click to cancel.", "blob-r2")
+		_refresh_buttons()
 
-func _ready_caption() -> String:
-	if fire_count == 0:
-		return "Twenty-four blobs. Press Arm, then move the zone around and watch the rings — the mix inside changes a lot depending on where you point."
-	return "Recovered. Same rules, same zone size if you like — pick a different spot and see if the answer changes."
+func _stop_aiming() -> void:
+	aiming = false
+	_refresh_buttons()
+	_show_inside()
 
-func _fired_caption() -> String:
-	var k: int = last_killed[0] + last_killed[1] + last_killed[2]
-	if k == 0:
-		return "Nothing was inside the zone. Aim at a cluster next time."
-	return "Strike %d killed %d. The survivors will breed back to twenty-four — watch whether the mix comes back with them." % [fire_count, k]
+func reach() -> float:
+	return REACH[size_index]
 
-# ---------------------------------------------------------------------------
-#  AIMING
-# ---------------------------------------------------------------------------
-# The fire button ARMS the zone. The strike itself is a click in the lab.
-func _on_fire_pressed():
-	if phase != PHASE_READY or armed:
-		return
-	armed = true
-	zone_overlay.active = true
-	if btn_fire:
-		btn_fire.disabled = true
-	_set_status("ARMED — the zone follows your mouse. Left-click in the lab to strike. Right-click to cancel.")
-	_set_caption("The zone is following your mouse. Move it over a cluster, then LEFT-CLICK to strike.")
+# The target is a circle lying on the dish floor, so on screen it's an ellipse.
+func in_reach(p: Vector2) -> bool:
+	var d := (p - spot) / Vector2(1.0, sin(LabView.TILT))
+	return d.length() <= reach()
 
-func _cancel_arm():
-	armed = false
-	zone_overlay.active = false
-	zone_overlay.queue_redraw()
-	if lbl_contents:
-		lbl_contents.text = ""
-	_arm("Cancelled. Arm again when you're ready.")
-
-func _process(delta):
+func _process(delta: float) -> void:
 	super._process(delta)
+	if aiming and not held:
+		var m := get_global_mouse_position()
+		if touch_area().has_point(m):
+			spot = dishes[0].clamp_point(m, 10.0)
+		_show_inside()
 
-	if flash_left > 0.0:
-		flash_left -= delta
-		zone_overlay.flash = max(0.0, flash_left / 0.7)
-		zone_overlay.queue_redraw()
-
-	if not armed:
+func _show_inside() -> void:
+	if _inside == null:
 		return
-	zone_overlay.pulse += delta
-	_track_zone_to_cursor()
-	_update_contents_label()
-
-func _track_zone_to_cursor():
-	var sz: Vector2 = ZONE_SIZES[zone_idx]
-	var m := get_global_mouse_position()
-	var x: float = clamp(m.x - sz.x * 0.5,
-		world_bounds.position.x, world_bounds.end.x - sz.x)
-	var y: float = clamp(m.y - sz.y * 0.5,
-		world_bounds.position.y, world_bounds.end.y - sz.y)
-	zone = Rect2(x, y, sz.x, sz.y)
-	zone_overlay.rect = zone
-	zone_overlay.queue_redraw()
-
-func _zone_counts() -> Array:
-	var counts: Array = [0, 0, 0]
-	for b in _alive():
-		if zone.has_point(b.global_position):
-			counts[b.color_trait] += 1
-	return counts
-
-func _update_contents_label():
-	if lbl_contents == null:
+	if not aiming:
+		_inside.text = "Nothing in the target yet."
 		return
-	var c := _zone_counts()
-	var total: int = c[0] + c[1] + c[2]
-	lbl_contents.text = "In the zone: %d  (%d red · %d green · %d blue)" % [
-		total, c[0], c[1], c[2]]
-	lbl_contents.add_theme_color_override("font_color",
-		Color(1.0, 0.62, 0.45) if total > 0 else Color(0.62, 0.62, 0.70))
-
-# The armed click has to beat the inspector's click-to-pin, so this runs
-# first and only falls through to the base when the disaster isn't armed.
-func _unhandled_input(event):
-	if armed and event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			_cancel_arm()
-			return
-		if event.button_index == MOUSE_BUTTON_LEFT \
-				and world_bounds.has_point(get_global_mouse_position()):
-			_strike()
-			return
-	super._unhandled_input(event)
-
-func _strike():
-	armed = false
-	zone_overlay.active = false
-	# Hand back to the base, which snapshots on the first fire, marks the
-	# graph, and moves the run into RECOVERING.
-	super._on_fire_pressed()
-
-# ---------------------------------------------------------------------------
-#  THE EVENT
-# ---------------------------------------------------------------------------
-func _do_event():
-	last_killed = [0, 0, 0]
+	var n := [0, 0, 0]
 	for b in _alive():
-		if zone.has_point(b.global_position):
-			last_killed[b.color_trait] += 1
+		if in_reach(b.global_position):
+			n[b.color_trait] += 1
+	_inside.text = "In the target: %s" % list_colors(n)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not aiming or held or not (e is InputEventMouseButton) or not e.pressed or get_tree().paused:
+		return
+	if e.button_index == MOUSE_BUTTON_RIGHT:
+		press_fire()
+		get_viewport().set_input_as_handled()
+	elif e.button_index == MOUSE_BUTTON_LEFT and touch_area().has_point(get_global_mouse_position()):
+		get_viewport().set_input_as_handled()
+		_launch(get_global_mouse_position())
+
+func can_touch() -> bool:
+	return super.can_touch() and not aiming and not held
+
+func _launch(at: Vector2) -> void:
+	spot = dishes[0].clamp_point(at, 10.0)
+	hold(true)
+	aiming = false
+	_refresh_buttons()
+	_aim.falling = true
+	for b in _alive():
+		if in_reach(b.global_position) and b.view:
+			b.view.pop(0.7)
+	LabMeteor.fall(lab, spot, reach(), _land)
+
+func _land() -> void:
+	_aim.falling = false
+	hold(false)
+	fire_now()
+
+func _fire() -> void:
+	hit = [0, 0, 0]
+	for b in _alive():
+		if in_reach(b.global_position):
+			hit[b.color_trait] += 1
+			hit_all[b.color_trait] += 1
 			b.die()
-	for c in range(3):
-		total_killed[c] += last_killed[c]
-
-	var k: int = last_killed[0] + last_killed[1] + last_killed[2]
-	flash_left = 0.7
-	zone_overlay.rect = zone
-	zone_overlay.flash = 1.0
-	zone_overlay.flash_kills = k
-	zone_overlay.queue_redraw()
-
-	if k == 0:
-		_log("Strike %d (%s) — missed, zone was empty" % [fire_count, ZONE_NAMES[zone_idx].to_lower()])
+			LabMeteor.scorch(self, b)
+		else:
+			LabMeteor.frighten(b, spot)
+	var n: int = hit[0] + hit[1] + hit[2]
+	LabMeteor.boom(self, lab, spot, reach(), n)
+	if n == 0:
+		note("%s meteor: missed everybody" % SIZES[size_index])
 	else:
-		_log("Strike %d (%s) — killed %d: %d red, %d green, %d blue" % [
-			fire_count, ZONE_NAMES[zone_idx].to_lower(), k,
-			last_killed[0], last_killed[1], last_killed[2]])
-	if lbl_contents:
-		lbl_contents.text = ""
+		note("%s meteor hit %d: %s" % [SIZES[size_index], n, list_colors(hit)])
+	_show_inside()
 
-# ---------------------------------------------------------------------------
-#  SUMMARY
-# ---------------------------------------------------------------------------
-func _event_summary() -> String:
-	var killed: int = total_killed[0] + total_killed[1] + total_killed[2]
-	if killed == 0:
-		return "[b]Nothing died.[/b]\n\nEvery strike landed on empty space, so nothing changed. Run it again and aim somewhere with rings in it — and notice how much the contents of the zone vary as you move it. That variation is the point."
+func _ready_line() -> String:
+	if fired == 0:
+		return "24 blobs. Press the button, then move the target around. See how much the mix inside it changes?"
+	return "Full again. Pick a different spot this time and see if the answer changes."
 
-	var worst := 0
+func _fired_line() -> String:
+	var n: int = hit[0] + hit[1] + hit[2]
+	if n == 0:
+		return "Nobody was standing there! Aim for a crowd next time."
+	return "%d hit: %s. Now see if the old mix comes back as they breed." % [n, list_colors(hit)]
+
+func test_fire() -> void:
+	# for the checks: aim at a random blob, like a player aiming for a crowd
+	spot = _alive().pick_random().global_position
+	fire_now()
+
+func _summary() -> Dictionary:
+	var n: int = hit_all[0] + hit_all[1] + hit_all[2]
+	if n == 0:
+		return {"title": "All misses!", "picture": "meteor",
+			"words": "Every meteor landed on empty floor, so nothing changed.\n\nRun it again and aim for a crowd. Watch how much the mix in the target changes as you move it."}
+	var gone: Array = []
 	for c in range(3):
-		if total_killed[c] > total_killed[worst]:
-			worst = c
-	var even_share: float = float(killed) / 3.0
-
-	var fairness := ""
-	if float(total_killed[worst]) > even_share * 1.4:
-		fairness = "If the disasters had been even-handed they'd have killed about %.0f of each color. They killed %d %s. Nothing aimed at %s — %s just happened to be where you pointed." % [
-			even_share, total_killed[worst], preset_color_names[worst].to_lower(),
-			preset_color_names[worst].to_lower(), preset_color_names[worst].to_lower()]
+		if before_counts[c] > 0 and counts_in(0)[c] == 0:
+			gone.append(c)
+	var worst: int = hit_all.find(hit_all.max())
+	var words := "Your meteor%s hit %d blobs: %s." % ["" if fired == 1 else "s", n, list_colors(hit_all)]
+	if float(hit_all[worst]) > float(n) / 3.0 * 1.4:
+		words += " Nobody aimed at %s. It just stood where you clicked." % NAMES[worst].to_lower()
 	else:
-		fairness = "Across all your strikes the kills came out fairly even, so the mix didn't move much. That's luck too — each individual strike was lopsided, they just happened to cancel out. Try fewer, bigger strikes."
+		words += " That came out fairly even, which is luck too."
+	words += "\n\nThe dead weren't worse at anything. They were in the wrong [b]place[/b], and that isn't passed on to babies. So it's drift, not selection."
+	if not gone.is_empty():
+		return {"title": "%s got wiped out!" % names_of(gone), "picture": "puddle-" + LabView.COLOR_KEYS[gone[0]], "words": words}
+	return {"title": "The mix moved %d%%" % int(round(shift())), "picture": "meteor", "words": words}
 
-	var lost: Array = []
-	for c in range(3):
-		if before_counts[c] > 0 and _color_counts()[c] == 0:
-			lost.append(preset_color_names[c])
-	var loss_line := ""
-	if not lost.is_empty():
-		loss_line = "\n\n[b]%s %s gone.[/b] No strike targeted %s. A strike hit a patch where %s happened to be concentrated, and breeding back from the survivors couldn't restore what no survivor was carrying." % [
-			" and ".join(lost), "are" if lost.size() > 1 else "is",
-			"them" if lost.size() > 1 else "it",
-			"they" if lost.size() > 1 else "it"]
+func _facts() -> Array:
+	var out := super._facts()
+	if fired > 0:
+		out[0] = ["target", str(hit_all[0] + hit_all[1] + hit_all[2]), "hit by %d meteor%s" % [fired, "" if fired == 1 else "s"]]
+	return out
 
-	return "[b]%d strike%s, %d blobs killed: %d red, %d green, %d blue.[/b]\n\n%s%s\n\nThe zone selected on [b]location[/b] only. Location lines up with color because blobs are born next to their parents. The blobs that died weren't worse at anything — they were in the wrong rectangle. That's drift, not selection." % [
-		fire_count, "" if fire_count == 1 else "s", killed,
-		total_killed[0], total_killed[1], total_killed[2], fairness, loss_line]
+func _how() -> Array:
+	return [
+		LearnKit.heading("How it works"),
+		LearnKit.trio([
+			["dish-mix", "24 blobs", "8 of each color. Families end up standing together."],
+			["meteor", "Aim and click", "Click to drop it, right-click to cancel. Everyone in the target dies."],
+			["blob-b3", "The refill", "Survivors breed back, then you can aim again."],
+		], 96),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Aim, but don't click yet. Move around and watch the count in the target.\n[b]2.[/b]  Hit a clump of one color and watch the bars.\n[b]3.[/b]  Hit an even mix. Compare the two at the end.", 19),
+	]
 
-func start_simulation():
-	armed = false
-	flash_left = 0.0
-	last_killed = [0, 0, 0]
-	total_killed = [0, 0, 0]
-	if zone_overlay:
-		zone_overlay.active = false
-		zone_overlay.flash = 0.0
-		zone_overlay.queue_redraw()
-	super.start_simulation()
-	if lbl_contents:
-		lbl_contents.text = ""
+func _why() -> Array:
+	return [
+		LearnKit.rich("A fire, a flood or an eruption doesn't check anybody's genes. Still, the survivors can end up with a very different mix from before. That's drift: change by [b]luck[/b].", 19),
+		LearnKit.story_disaster(),
+		LearnKit.big("Relatives live close together, so hitting a [b]place[/b] can hit a [b]family[/b]."),
+		LearnKit.rich("Real disasters are local. They hit one valley, not one kind of animal. Since young ones tend to live near their parents, the versions of a gene they share are bunched up in the same spots.", 19),
+		LearnKit.beside("coin", "Selection needs a trait that changes your own chances. Being in the wrong place isn't a trait you can pass on. When biologists say drift is random, they mean random [b]with respect to genes[/b], not that everyone is in equal danger.", true, 120),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["OpenStax: How populations change", "https://openstax.org/books/biology-ap-courses/pages/19-2-population-genetics"],
+			["Wikipedia: Genetic drift", "https://en.wikipedia.org/wiki/Genetic_drift"],
+		]),
+	]
+
+# The target on the dish floor, with a ring under everybody in it.
+class AimRing extends Node2D:
+	var event
+	var falling := false
+	var _t := 0.0
+	func _init() -> void:
+		z_index = 20
+	func _process(delta: float) -> void:
+		_t += delta / maxf(Engine.time_scale, 0.01)
+		visible = event.aiming or falling
+		if visible:
+			queue_redraw()
+	func _draw() -> void:
+		var flat := Vector2(1.0, sin(LabView.TILT))
+		var r: float = event.reach()
+		draw_set_transform(event.spot, 0.0, flat)
+		draw_circle(Vector2.ZERO, r, Color(1.0, 0.42, 0.16, 0.20))
+		draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color(1.0, 0.72, 0.36, 0.95), 3.0, true)
+		for i in range(12):
+			var a := _t * 0.7 + i * TAU / 12.0
+			draw_arc(Vector2.ZERO, r - 9.0, a, a + 0.26, 8, Color(1.0, 0.86, 0.55, 0.85), 4.0, true)
+		if falling:
+			draw_circle(Vector2.ZERO, r * 0.5, Color(0.02, 0.02, 0.08, 0.35))
+		for b in event._alive():
+			if event.in_reach(b.global_position):
+				var foot: Vector2 = (b.global_position + Vector2(0, b.view_radius() * 0.32) - event.spot) / flat
+				draw_arc(foot, b.view_radius() * 1.35, 0, TAU, 40, Color(1.0, 0.80, 0.42, 0.95), 3.0, true)
+		draw_set_transform(Vector2.ZERO)

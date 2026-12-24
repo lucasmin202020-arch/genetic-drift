@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ehs6kuifobuk"
+path="res://.godot/imported/blob-r-flower.obj-bdca8f2b4e723b87a237b681ceebd64c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/blob-r-flower.obj-bdca8f2b4e723b87a237b681ceebd64c.mesh"]
+
+source_file="res://Graphics/Lab/blob-r-flower.obj"
+dest_files=["res://.godot/imported/blob-r-flower.obj-bdca8f2b4e723b87a237b681ceebd64c.mesh", "res://.godot/imported/blob-r-flower.obj-bdca8f2b4e723b87a237b681ceebd64c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -2,7 +2,7 @@ extends CardListMenu
 
 # ===========================================================================
 #  EVENTS MENU
-#  The four hands-on experiments. The page itself is built by
+#  The six hands-on experiments. The page itself is built by
 #  card_list_menu.gd. They say "Event" rather than "Lesson" because these
 #  aren't a course: any order works.
 #
@@ -34,9 +34,21 @@ const EVENTS := [
 		"art": "e4.webp",
 		"scene": "res://Scenes/UnluckyDeath.tscn",
 	},
+	{
+		"title": "Habitat Split",
+		"question": "What happens to a group that gets cut in two?",
+		"art": "e5.webp",
+		"scene": "res://Scenes/HabitatSplit.tscn",
+	},
+	{
+		"title": "The New Color",
+		"question": "One blob is born a color nobody has. What happens to it?",
+		"art": "e6.webp",
+		"scene": "res://Scenes/NewColor.tscn",
+	},
 ]
 
 func _title() -> String: return "Drift Events"
-func _subtitle() -> String: return "Four ways a population gets shoved around. Each takes a reading before it fires and another after, so you see exactly what changed."
+func _subtitle() -> String: return "Six ways to shake up a population. You set each one off yourself, then see what it changed."
 func _tag(number: int) -> String: return "Event %d" % number
 func _entries() -> Array: return EVENTS

@@ -72,6 +72,17 @@ func _ready():
 	_build_page()
 	_show_hub()
 
+# The browser's back and forward arrows use these two (see web_page.gd).
+func address() -> String:
+	return "learn" if hub.visible else "learn/%d/%d" % [current_section, maxi(current_entry, 0)]
+
+func open_at(section: int, entry: int) -> void:
+	if section < 0 or section >= SECTIONS.size():
+		_show_hub()
+		return
+	_open_section(section)
+	_select_entry(clampi(entry, 0, SECTIONS[section]["entries"].size() - 1))
+
 func _fit_to_window():
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2.ZERO

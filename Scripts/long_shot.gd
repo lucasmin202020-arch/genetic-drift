@@ -1,235 +1,118 @@
-extends "res://Scripts/coin_flip.gd"
+extends DriftLab
 
-# ===========================================================================
-#  PRESET: THE LONG SHOT
-#
-#  INHERITS from coin_flip.gd, so the entire look is identical — same panel,
-#  same bar chart, same frequency graph, same caption box, same cards.
-#  Only three things change:
-#
-#    1. The starting mix is lopsided: 8 blue, 2 red, 2 green.
-#    2. The wording frames it as a prediction to be tested.
-#    3. The results card keeps a TALLY across runs, comparing the predicted
-#       win rate (= each color's starting share) against what actually happens.
-#
-#  THE LESSON: an allele's chance of eventually taking over is exactly its
-#  starting frequency. Blue starts at 67%, so blue wins about two runs in
-#  three. Red and green start at 17% each and usually vanish early — but not
-#  always, and the tally converges on those numbers if you run it enough.
-#
-#  This is why drift erodes diversity: rare variants are usually the ones lost.
-#
-#  SETUP:
-#    1. Open CoinFlip.tscn -> Scene -> "Save Scene As..." -> LongShot.tscn
-#    2. Select the ROOT node of the NEW scene (check the tab says LongShot!)
-#    3. Clear coin_flip.gd, attach long_shot.gd.
-#    4. Confirm Blob Scene + the 5 textures are assigned. Save at once.
-# ===========================================================================
+# LESSON 2: THE LONG SHOT
+# 8 blue, 2 red, 2 green. A color's chance of taking over is its share at the
+# start. A tally across runs lets you check that for yourself.
 
-# --- STARTING MIX: [red, green, blue] ---
 const MIX := [2, 2, 8]
 
-# Tally persists for the whole session, so leaving to the preset menu and
-# coming back doesn't wipe the experiment.
-static var wins: Array = [0, 0, 0]      # fixations, per color
-static var unresolved: int = 0          # runs that hit the time cap
-static var wipeouts: int = 0            # runs where everything died
+# Kept for the whole visit, not just one run.
+static var wins: Array = [0, 0, 0]
+static var unfinished := 0
 
-# --- tally UI refs ---
-var tally_rows: Array = []
-var tally_footer: Label
+func _plan() -> void:
+	dishes = [LabDish.round_dish(DISH_AT, 400).holds(14, MIX.duplicate())]
+	lifespan = 28.0
+	time_limit = 150.0
+	props = LabScenery.around_one_dish()
 
-func _ready():
-	# Set the scenario tunables BEFORE the base class builds anything.
-	p_start_mix = MIX
-	p_max_pop = 14           # small, so most runs resolve quickly
-	p_lifespan = 28.0
-	p_time_cap = 150.0
-	p_speed_index = 3        # 1.0x
-	super._ready()
+func _title() -> String: return "The Long Shot"
+func _question() -> String: return "Can a rare color beat a common one on luck alone?"
+func _takeaway() -> String: return "Your chance of taking over is [b]your share at the start[/b]."
+func _start_picture() -> String: return "blob-r2"
 
-# ---------------------------------------------------------------------------
-#  SCENARIO TEXT
-# ---------------------------------------------------------------------------
-func _preset_title() -> String:
-	return "The Long Shot"
-
-# One sentence. Shown above the lab for the whole run and on the results card.
-func _takeaway_line() -> String:
-	return "A rare color rarely wins — but it can. Its odds equal its starting share."
-
-func _science_bbcode() -> String:
-	return (
-		"[b]A color's chance of taking over equals its starting share. Rare is unlikely, not impossible.[/b]\n"
-		+ "Blue starts at 67%, so blue wins about 2 runs in 3. Red and green each win about 1 in 6. "
-		+ "When a rare color wins, nothing was different about that run — it was just its turn."
-	)
-
-# The full write-up + sources. "Read more" on the intro card; Why tab in About.
-func _science_long_bbcode() -> String:
-	return (
-		"Lesson 1 showed that a neutral allele — one that makes no difference to survival or reproduction — can still take over a population by chance. This lesson is about [i]how likely[/i] that is.\n\n"
-		+ "Population geneticists have a precise answer. For a neutral allele, the probability that it will eventually reach [b]fixation[/b] (100% of the population) is equal to its [b]current frequency[/b]. An allele carried by half the population has a 50% chance of winning; one carried by a tenth has a 10% chance. The rest of the time it is lost. This was worked out formally by Motoo Kimura in 1962, and it holds no matter how large the population is — size only changes how [i]long[/i] the process takes, not the odds.\n\n"
-		+ "The consequence is easy to miss but important: [b]rare alleles almost always disappear[/b]. A brand-new mutation starts as a single copy in a population of thousands, so its chance of ever becoming common is tiny — even if it happens to be beneficial. Most new variants, useful or not, are gone within a few generations. Drift is a constant filter that removes rare variation, which is one of the main reasons small or shrinking populations lose genetic diversity over time.\n\n"
-		+ "Note what the rule does [i]not[/i] say. It does not say the common allele always wins. It says the common allele wins in proportion to how common it is. A one-in-six shot still comes in one time in six, and when it does, nothing about that allele was better — it was simply the unlikely branch of a random process.\n\n"
-		+ "[i]Sources: Khan Academy, \"Genetic drift\" (AP Biology, Population genetics); UC Berkeley Understanding Evolution, \"Genetic drift\"; Kimura, M. (1962), \"On the probability of fixation of mutant genes in a population\", Genetics 47(6): 713–719.[/i]"
-	)
-
-# Shown on the intro card and, on demand, in the About popup's How tab.
-func _howto_bbcode() -> String:
-	return (
-		"[b]How it works[/b]\n"
-		+ "•  12 blobs: 8 blue, 2 red, 2 green. Color does nothing.\n"
-		+ "•  The run ends when one color is all that's left.\n"
-		+ "•  A session tally compares actual win rates to predicted ones.\n\n"
-		+ "[b]What to do[/b]\n"
-		+ "1.  Guess the winner before you press Begin.\n"
-		+ "2.  Watch how fast a rare color drops to a single blob.\n"
-		+ "3.  Run it six or more times, then compare Actual to Predicted."
-	)
-
-func _preset_questions() -> Array:
+func _start_page() -> Array:
 	return [
-		"Blue starts with 8 and the others with 2 each. Does blue have to win?",
-		"Guess how often a starting-2 color wins — 1 run in 4? 1 in 10? Never?",
-		"If a rare color does win, does that mean it was better than the others?",
+		LearnKit.trio([["blob-b1 blob-b1 blob-b1", "8 blue", ""], ["blob-r1", "2 red", ""], ["blob-g1", "2 green", ""]], 88),
+		LearnKit.rich("Same rules as Lesson 1, but the start isn't even. Blue has a big head start, and it still isn't better at anything.", 19),
+		LearnKit.rich("A scoreboard counts who wins each run. The more you run it, the more it tells you.", 19),
 	]
 
-# ---------------------------------------------------------------------------
-#  RESULT WORDING — reframed around the odds
-# ---------------------------------------------------------------------------
-func _end_fixation(color_idx: int):
-	_record_win(color_idx)
-	var c: String = preset_color_names[color_idx]
-	var share: int = _predicted_pct(color_idx)
-	var msg := ""
-	if color_idx == 2:
-		msg = "[b]Blue took over.[/b]\n\nThe favourite won — it started with %d%% of the population, so this is the outcome you'd expect most of the time.\n\nBlue was never better. It just had more tickets in the draw." % share
-	else:
-		msg = "[b]%s took over — the long shot came in.[/b]\n\n%s started as just %d%% of the population and drove both other colors to extinction anyway.\n\nThis was always possible; it was simply unlikely. Rare alleles usually disappear, but every so often chance carries one all the way." % [c, c, share]
-	_finish(msg)
+static func expected(c: int) -> int:
+	return int(round(float(MIX[c]) / 12.0 * 100.0))
 
-func _end_timecap(lead: int, counts: Array, total: int):
-	unresolved += 1
-	var c: String = preset_color_names[lead]
-	var pct: int = int(round(float(counts[lead]) / float(total) * 100.0))
-	_finish("[b]Time's up — %s leads at %d%%.[/b]\n\nNo color has taken over yet, so this run doesn't count toward the tally. Run it again and let one finish." % [c, pct])
+func _guesses() -> Array:
+	return [
+		{"ask": "Blue starts with 8. Does blue have to win?",
+			"picks": [["blob-b1", "Yes, always"], ["blob-r1", "No, not always"]],
+			"reply": func(k): return [1 if k == 1 else 0, "Blue wins [b]about 2 runs in 3[/b]. Red and green take the rest."]},
+		{"ask": "How often does red win?",
+			"picks": [["", "1 in 3"], ["", "1 in 6"], ["", "Never"]],
+			"reply": func(k): return [1 if k == 1 else 0, "Red starts as 2 of 12, so it wins [b]1 run in 6[/b]."]},
+		{"ask": "If a rare color wins, was it better?",
+			"picks": [["", "It must be"], ["", "No, just lucky"]],
+			"reply": func(k): return [1 if k == 1 else 0, "Every color plays by the same rules here. A long shot is just unlikely, not impossible."]},
+	]
 
-func _end_extinct():
-	wipeouts += 1
-	_finish("[b]The population died out[/b] before any color took over.\n\nSmall populations are fragile. This run doesn't count toward the tally — try again.")
+func _took_over(c: int) -> Dictionary:
+	wins[c] += 1
+	if c == 2:
+		return {"title": "Blue took over!", "picture": "blob-b1",
+			"words": "The favorite won. Blue started with 67% of the blobs, so this is what you'd expect most of the time.\n\nBlue was never better. It just had more tickets in the draw."}
+	return {"title": "The long shot came in!", "picture": LabUI.BLOB_PICS[c],
+		"words": "%s started with only 17%% of the blobs and still took over.\n\nThat's rare, but it was always possible. Nothing about %s was special. This was simply its lucky run." % [NAMES[c], NAMES[c].to_lower()]}
 
-func _record_win(color_idx: int):
-	wins[color_idx] += 1
+func _time_up(c: int) -> Dictionary:
+	unfinished += 1
+	var out := super._time_up(c)
+	out["words"] = "Time ran out before anyone won, with %s at %d%%.\n\nThis run doesn't count on the scoreboard." % [NAMES[c].to_lower(), int(round(shares_in(0)[c]))]
+	return out
 
-func _predicted_pct(color_idx: int) -> int:
-	var total := 0
-	for n in MIX:
-		total += int(n)
-	if total == 0:
-		return 0
-	return int(round(float(MIX[color_idx]) / float(total) * 100.0))
+func _died_out() -> Dictionary:
+	unfinished += 1
+	return super._died_out()
 
-# ---------------------------------------------------------------------------
-#  CROSS-RUN TALLY  (the real payoff of this scenario)
-# ---------------------------------------------------------------------------
-func _build_extra_end_content(vb: VBoxContainer):
-	vb.add_child(HSeparator.new())
+func _results() -> Array:
+	var out := super._results()
+	var total: int = wins[0] + wins[1] + wins[2]
+	var rows: Array = []
+	for c in [2, 0, 1]:
+		var got := "%d of %d" % [wins[c], total] if total > 0 else "none yet"
+		if total > 0:
+			got += "  (%d%%)" % int(round(float(wins[c]) / float(total) * 100.0))
+		rows.append([LabUI.blob_picture(c, 34), "%d%%" % expected(c), got])
+	var box := LabUI.column(2)
+	box.add_child(LabUI.heading("Your scoreboard", 19))
+	box.add_child(LabUI.table(["", "should win", "has won"], rows, 16))
+	var note := "Too few runs to judge yet. Keep going!" if total < 6 else "The more you run it, the closer these get."
+	if unfinished > 0:
+		note += " (%d run%s didn't finish.)" % [unfinished, "" if unfinished == 1 else "s"]
+	box.add_child(LabUI.wrapped(note, 14, Look.DIM))
+	out.append(box)
+	return out
 
-	var header := Label.new()
-	header.text = "Across all your runs"
-	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header.add_theme_font_size_override("font_size", 15)
-	header.add_theme_color_override("font_color", Color(0.62, 0.62, 0.68))
-	vb.add_child(header)
+func _narrate() -> void:
+	var n := counts_in(0)
+	for c in [0, 1]:
+		if n[c] == 1 and not middle_said:
+			middle_said = true
+			say("Only one %s blob left! If it dies before having a baby, that color is finished." % NAMES[c].to_lower(), LabUI.BLOB_PICS[c])
+			return
+	super._narrate()
 
-	# column headings
-	var head_row := HBoxContainer.new()
-	head_row.add_theme_constant_override("separation", 10)
-	head_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_child(head_row)
-	head_row.add_child(_spacer(26))
-	head_row.add_child(_col_label("", 70))
-	head_row.add_child(_col_label("Predicted", 100, Color(0.60, 0.60, 0.68)))
-	head_row.add_child(_col_label("Actual", 150, Color(0.60, 0.60, 0.68)))
+func _how() -> Array:
+	return [
+		LearnKit.heading("How the dish works"),
+		LearnKit.trio([
+			["blob-b1", "8 blue, 2 red, 2 green", "Color does nothing. Everyone lives and breeds the same way."],
+			["trophy", "One color wins", "The run ends when a single color is left."],
+			["wheel", "The scoreboard", "It compares who won with who should have."],
+		], 96),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Guess the winner before you start.\n[b]2.[/b]  Watch how fast a rare color drops to a single blob.\n[b]3.[/b]  Run it six times or more, then compare the two columns on the scoreboard.", 19),
+	]
 
-	tally_rows.clear()
-	for i in range(3):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.add_child(row)
-
-		var swatch := ColorRect.new()
-		swatch.color = preset_color_tints[i]
-		swatch.custom_minimum_size = Vector2(16, 16)
-		var sw_wrap := CenterContainer.new()
-		sw_wrap.custom_minimum_size = Vector2(26, 0)
-		sw_wrap.add_child(swatch)
-		row.add_child(sw_wrap)
-
-		row.add_child(_col_label(preset_color_names[i], 70))
-
-		var pred := _col_label("%d%%" % _predicted_pct(i), 100, Color(0.70, 0.70, 0.78))
-		row.add_child(pred)
-
-		var actual := _col_label("—", 150)
-		row.add_child(actual)
-
-		tally_rows.append(actual)
-
-	tally_footer = Label.new()
-	tally_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tally_footer.add_theme_font_size_override("font_size", 14)
-	tally_footer.add_theme_color_override("font_color", Color(0.58, 0.58, 0.66))
-	vb.add_child(tally_footer)
-
-func _refresh_extra_end_content():
-	var resolved := 0
-	for w in wins:
-		resolved += int(w)
-
-	for i in range(3):
-		if i >= tally_rows.size():
-			continue
-		var lbl: Label = tally_rows[i]
-		if resolved == 0:
-			lbl.text = "—"
-			lbl.add_theme_color_override("font_color", Color(0.70, 0.70, 0.78))
-			continue
-		var pct: int = int(round(float(wins[i]) / float(resolved) * 100.0))
-		var word := "win" if int(wins[i]) == 1 else "wins"
-		lbl.text = "%d %s  (%d%%)" % [int(wins[i]), word, pct]
-		# green when observed is close to predicted, neutral otherwise
-		var diff: int = abs(pct - _predicted_pct(i))
-		if resolved >= 5 and diff <= 12:
-			lbl.add_theme_color_override("font_color", Color(0.50, 0.92, 0.55))
-		else:
-			lbl.add_theme_color_override("font_color", Color(0.88, 0.88, 0.92))
-
-	if tally_footer:
-		var extra := ""
-		var skipped: int = unresolved + wipeouts
-		if skipped > 0:
-			extra = "   (%d run%s didn't finish)" % [skipped, "" if skipped == 1 else "s"]
-		if resolved == 0:
-			tally_footer.text = "No completed runs yet.%s" % extra
-		elif resolved < 5:
-			tally_footer.text = "%d completed run%s — too few to judge. Keep going.%s" % [
-				resolved, "" if resolved == 1 else "s", extra]
-		else:
-			tally_footer.text = "%d completed runs.%s" % [resolved, extra]
-
-# --- small layout helpers ---
-func _col_label(text: String, width: float, col: Color = Color(0.88, 0.88, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(width, 0)
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", col)
-	return l
-
-func _spacer(width: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(width, 0)
-	return c
+func _why() -> Array:
+	return [
+		LearnKit.rich("Lesson 1 showed that a color can take over by luck. This lesson asks [b]how likely[/b] that is, and there's an exact answer.", 19),
+		LearnKit.big("Your chance of taking over is [b]your share right now[/b]."),
+		LearnKit.wheel(),
+		LearnKit.rich("Half the blobs? A 50% chance. One in ten? A 10% chance. Motoo Kimura worked this out in 1962, and it holds for any population size. Size changes how [b]long[/b] it takes, not the odds.", 19),
+		LearnKit.rich("So rare versions almost always disappear. A brand-new mutation starts as one single copy, which means its chance of ever becoming common is tiny, even if it's useful. That's one big reason small groups lose their variety.", 19),
+		LearnKit.beside("coin", "It does [b]not[/b] say the common color always wins. A 1 in 6 shot still comes in one time in six.", true, 110),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Kimura 1962: the original math", "https://doi.org/10.1093/genetics/47.6.713"],
+			["OpenStax: How populations change", "https://openstax.org/books/biology-ap-courses/pages/19-2-population-genetics"],
+		]),
+	]

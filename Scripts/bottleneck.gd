@@ -1,203 +1,133 @@
 extends DriftEvent
 
-# ===========================================================================
-#  EVENT: BOTTLENECK  (v2.1)
-#
-#  A population crash. Most blobs die at random, a handful survive, and the
-#  survivors breed the population back up to full size.
-#
-#  THE LESSON: the NUMBERS recover. The DIVERSITY does not. Every blob in
-#  the recovered population descends from the few that made it, so the
-#  recovered mix is the survivors' mix — not the original one.
-#
-#  It repeats. Once the population is back to size the button re-arms, and
-#  you can crash it again — a SERIAL bottleneck. Each crash chips away
-#  diversity that never comes back, until a population of twenty-four is all
-#  one colour and looks completely healthy from a headcount.
-#
-#  INTRO TEXT LAYOUT (v2.1)
-#  The start screen is now three labelled sections:
-#    THE SCIENCE        — the actual biology, paraphrased from named sources
-#    HOW THIS SIM WORKS — mechanics only, explicitly flagged as not-biology
-#    WHAT TO DO         — a numbered procedure
-#
-#  SETUP:
-#    1. Open Game.tscn -> Scene -> "Save Scene As..." -> Bottleneck.tscn
-#    2. Select the ROOT node "Game" — not the background sprite
-#    3. Clear game.gd, attach bottleneck.gd.
-#    4. Confirm Blob Scene + the 5 textures are assigned. Save at once.
-# ===========================================================================
+# EVENT 1: BOTTLENECK
+# A cold snap freezes most of the dish. Who survives is picked at random, and
+# the slider only sets how many. The survivors breed back to 24.
 
 const POP := 24
-const MIN_SURVIVORS := 2
-const MAX_SURVIVORS := 12
-const DEFAULT_SURVIVORS := 4
 
-var survivors_wanted: int = DEFAULT_SURVIVORS
-var sl_survivors: HSlider
-var lbl_severity: Label
+var survivors := 4
+var left_over: Array = [0, 0, 0]
+var lost_in: Array = [-1, -1, -1]        # which cold snap wiped out each color
 
-var last_survivors: Array = [0, 0, 0]
-var colors_lost_at: Array = [-1, -1, -1]   # which crash number lost each colour
+func _plan() -> void:
+	dishes = [LabDish.round_dish(DISH_AT, 400).holds(POP, [8, 8, 8])]
+	lifespan = 80.0                      # long, so old age doesn't get in the way
+	time_limit = 300.0
+	props = LabScenery.around_one_dish()
 
-func _ready():
-	p_start_mix = [8, 8, 8]
-	p_max_pop = POP
-	p_lifespan = 80.0              # long, so recovery isn't fighting old age
-	p_time_cap = 300.0
-	p_speed_index = 3
-	super._ready()
+func _title() -> String: return "Bottleneck"
+func _question() -> String: return "If the numbers recover, does the variety recover too?"
+func _takeaway() -> String: return "After a crash the numbers come back. [b]Lost colors never do.[/b]"
+func _start_picture() -> String: return "snow"
 
-func _preset_title() -> String:
-	return "Bottleneck"
-
-# One sentence. Shown above the lab for the whole run and on the results card.
-func _takeaway_line() -> String:
-	return "After a crash the numbers come back. The lost colors never do."
-
-func _science_bbcode() -> String:
-	return (
-		"[b]A crash kills at random. The survivors are a small sample — and a small sample can't carry every color.[/b]\n"
-		+ "The population breeds back to full size from whoever survived, so the recovered mix is the survivors' mix. "
-		+ "Any color no survivor carried is gone for good."
-	)
-
-# The full write-up + sources. "Read more" on the intro card; Why tab in About.
-func _science_long_bbcode() -> String:
-	return (
-		"Genetic drift is a change in how common each allele (each version of a gene) is in a population, caused by chance rather than by any allele being better than another. It happens in every population that is not infinitely large, and its effects are strongest in small populations.\n\n"
-		+ "A [b]population bottleneck[/b] is genetic drift at its most extreme. Some event — a fire, a drought, a disease, overhunting — kills most of a population in a short time. Which individuals survive has nothing to do with their genes: a fire cannot tell one genotype from another, so no genotype survives it better than any other. The survivors are therefore a random sample of the original population, and a small random sample is usually not a representative one.\n\n"
-		+ "From that moment on, the survivors' allele frequencies [i]are[/i] the population's allele frequencies, however different they may be from what existed before. Any allele that no survivor happened to carry is gone permanently, because offspring can only inherit alleles their parents have. Even a beneficial allele can be lost this way.\n\n"
-		+ "Real case: northern elephant seals were hunted down to roughly twenty animals by the 1890s. Protected since then, they have rebounded to well over 100,000 — but they carry far less genetic variation than southern elephant seals, which were never hunted so severely. The headcount recovered fully. The diversity did not, and could not.\n\n"
-		+ "Two consequences follow. First, the smaller the surviving group, the more diversity is lost. Second, bottlenecks compound: a population that is hit again and again loses a further slice of variation each time, even if each individual crash is mild.\n\n"
-		+ "[i]Sources: Khan Academy, \"Genetic drift\" (AP Biology, Population genetics); OpenStax, Biology for AP Courses §19.2 Population Genetics; UC Berkeley Understanding Evolution, \"Bottlenecks and founder effects\"; Biology LibreTexts, \"Genetic Drift\" (Raven 12th ed. §20.9.2).[/i]"
-	)
-
-# Shown on the intro card and, on demand, in the About popup's How tab.
-func _howto_bbcode() -> String:
-	return (
-		"[b]How it works[/b]\n"
-		+ "•  24 blobs, 8 per color. The slider sets how many survive a crash.\n"
-		+ "•  Crash → everyone past that number dies, chosen at random.\n"
-		+ "•  Survivors breed back to 24, then you can crash again.\n\n"
-		+ "[b]What to do[/b]\n"
-		+ "1.  Leave 4 survivors. Crash once and watch the recovery.\n"
-		+ "2.  Crash again until a color disappears.\n"
-		+ "3.  Run it at 12 survivors, then at 2. Compare."
-	)
-
-func _preset_questions() -> Array:
+func _start_page() -> Array:
 	return [
-		"After the pen refills to twenty-four, will the mix be back to roughly a third each?",
-		"With 4 survivors, what are the chances all three colors make it through one crash?",
-		"If a mild crash keeps all three colors, is it safe to repeat it? How many times?",
+		LearnKit.trio([
+			["dish-mix", "A full dish", "24 blobs, 8 of each color."],
+			["snow", "A cold snap", "Only a few survive, picked at random."],
+			["blob-g3", "Refill", "The survivors breed back to 24."],
+		], 96),
+		LearnKit.rich("You choose how many make it. Then you can do it again, and again.", 19),
 	]
 
-# ---------------------------------------------------------------------------
-#  CONTROLS
-# ---------------------------------------------------------------------------
-func _repeat_mode() -> int:
-	return REPEAT_AFTER_RECOVERY
+func _guesses() -> Array:
+	return [
+		{"ask": "Once the dish is full again, is the mix back to normal?",
+			"picks": [["dish-mix", "Yes"], ["dish-r", "No"]],
+			"reply": func(k):
+				if fired == 0: return []
+				var back := shift() < 8.0
+				return [1 if (k == 0) == back else 0, "The mix ended up [b]%d%%[/b] different from before." % int(round(shift()))]},
+		{"ask": "With 4 survivors, do all three colors make it?",
+			"picks": [["", "Always"], ["", "About half the time"], ["", "Never"]],
+			"reply": func(k): return [1 if k == 1 else 0, "All three make it through one crash with 4 survivors about [b]half[/b] the time."]},
+		{"ask": "Which hurts variety more?",
+			"picks": [["", "One big crash"], ["", "Lots of small ones"], ["", "Both can"]],
+			"reply": func(k): return [1 if k == 2 else 0, "Both. Small crashes add up, because every one is another small sample."]},
+	]
 
-func _fire_button_text() -> String:
-	return "Crash the population" if fire_count == 0 else "Crash it again"
+func _on_new_run() -> void:
+	left_over = [0, 0, 0]
+	lost_in = [-1, -1, -1]
+	super._on_new_run()
 
-# Re-arm only when genuinely back to size, so "the numbers recovered" is a
-# fact the user has watched happen rather than something the card asserts.
-func _recovered() -> bool:
-	return _alive().size() >= p_max_pop - 2
+func _build_controls() -> void:
+	add_slider("Survivors", 2, 12, survivors, "blob-g1", func(v): return "%d of %d" % [int(v), POP]).changed.connect(
+		func(v: float): survivors = int(v))
 
-func _build_extra_controls(vb: VBoxContainer):
-	lbl_severity = Label.new()
-	lbl_severity.text = "Survivors: %d of %d  (%d%% die)" % [
-		DEFAULT_SURVIVORS, POP,
-		int(round((1.0 - float(DEFAULT_SURVIVORS) / float(POP)) * 100.0))]
-	lbl_severity.add_theme_font_size_override("font_size", 14)
-	lbl_severity.add_theme_color_override("font_color", Color(0.92, 0.92, 0.96))
-	vb.add_child(lbl_severity)
+func _button() -> Array: return ["snow", "Cold snap!" if fired == 0 else "Do it again"]
+func _repeat() -> int: return AGAIN_WHEN_FULL
+func _full_again() -> bool: return _alive().size() >= POP - 2
 
-	sl_survivors = _labelled_slider(vb, "How severe each crash is",
-		float(MIN_SURVIVORS), float(MAX_SURVIVORS), float(DEFAULT_SURVIVORS))
-	sl_survivors.value_changed.connect(_on_severity_changed)
-
-func _on_severity_changed(v: float):
-	survivors_wanted = int(round(v))
-	if lbl_severity:
-		lbl_severity.text = "Survivors: %d of %d  (%d%% die)" % [
-			survivors_wanted, POP,
-			int(round((1.0 - float(survivors_wanted) / float(POP)) * 100.0))]
-
-func _ready_caption() -> String:
-	if fire_count == 0:
-		return "Twenty-four blobs, a third of each color. Pick a severity, then crash it."
-	return "Back to full size with %d color%s. It looks recovered. Crash it again and see what's actually left." % [
-		_colors_present(), "" if _colors_present() == 1 else "s"]
-
-func _fired_caption() -> String:
-	var s: int = last_survivors[0] + last_survivors[1] + last_survivors[2]
-	return "Crash %d. %d survivors carrying %d of 3 colors. Now watch them breed the population back up." % [
-		fire_count, s, _colors_present()]
-
-# ---------------------------------------------------------------------------
-#  THE EVENT
-# ---------------------------------------------------------------------------
-func _do_event():
+func _fire() -> void:
 	var alive := _alive()
-	if alive.size() <= survivors_wanted:
-		_log("Crash %d — nothing to crash, only %d alive" % [fire_count, alive.size()])
+	if alive.size() <= survivors:
+		note("Only %d alive, so nobody died" % alive.size())
 		return
-
-	var had: Array = _color_counts()
-
-	# Shuffled, then everyone past the cutoff dies. The shuffle is what makes
-	# survival random with respect to colour — the most important line here.
-	alive.shuffle()
-	for i in range(survivors_wanted, alive.size()):
-		alive[i].die()
-
-	last_survivors = [0, 0, 0]
-	for i in range(survivors_wanted):
-		last_survivors[alive[i].color_trait] += 1
-
+	var had := counts_in(0)
+	alive.shuffle()                      # this shuffle is the whole event
+	left_over = [0, 0, 0]
+	for i in range(alive.size()):
+		var b = alive[i]
+		if i < survivors:
+			left_over[b.color_trait] += 1
+			if b.view:
+				b.view.pop(1.0)
+		else:
+			b.die()
+			FxBits.burst(self, b.global_position, "spark", Color("e8f7ff"), 50.0)
+	LabFrost.over(self, dishes[0])
 	for c in range(3):
-		if had[c] > 0 and last_survivors[c] == 0 and colors_lost_at[c] < 0:
-			colors_lost_at[c] = fire_count
+		if had[c] > 0 and left_over[c] == 0 and lost_in[c] < 0:
+			lost_in[c] = fired
+	note("%d of %d survived: %s" % [survivors, alive.size(), list_colors(left_over)])
 
-	_log("Crash %d — %d of %d survived: %d red, %d green, %d blue" % [
-		fire_count, survivors_wanted, alive.size(),
-		last_survivors[0], last_survivors[1], last_survivors[2]])
+func _ready_line() -> String:
+	if fired == 0:
+		return "24 blobs, a third of each color. Pick how many survive, then press the button."
+	var c := colors_left(0)
+	return "Back to full size, with %d color%s. It looks fine again. Is it?" % [c, "" if c == 1 else "s"]
 
-# ---------------------------------------------------------------------------
-#  SUMMARY
-# ---------------------------------------------------------------------------
-func _event_summary() -> String:
-	var end_total: int = _alive().size()
-	var end_colors: int = _colors_present()
+func _fired_line() -> String:
+	return "%d made it, carrying %d of 3 colors. Now watch them fill the dish again." % [left_over[0] + left_over[1] + left_over[2], colors_left(0)]
 
-	var lost_lines: Array = []
+func _summary() -> Dictionary:
+	var now := _alive().size()
+	var gone: Array = []
 	for c in range(3):
-		if colors_lost_at[c] > 0:
-			lost_lines.append("%s was lost in crash %d" % [preset_color_names[c], colors_lost_at[c]])
+		if lost_in[c] > 0:
+			gone.append(c)
+	var numbers := "There are [b]%d blobs[/b] now%s." % [now, ", as many as before the cold" if now >= POP - 2 else ", out of %d" % POP]
+	if gone.is_empty():
+		return {"title": "All three colors made it!", "picture": "dish-mix",
+			"words": "%s And every color is still here.\n\nThat's good luck. With %d survivors it won't last forever. Try more cold snaps or fewer survivors." % [numbers, survivors]}
+	return {"title": "%s %s gone for good!" % [names_of(gone), "is" if gone.size() == 1 else "are"], "picture": "puddle-" + LabView.COLOR_KEYS[gone[0]],
+		"words": "%s But %s didn't come back.\n\nEverybody alive comes from the few that made it, and parents can only pass on colors they have. That's why biologists care about the [b]lowest point[/b] a species ever hit." % [numbers, names_of(gone).to_lower()]}
 
-	var diversity := ""
-	if lost_lines.is_empty():
-		diversity = "All three colors made it through every crash. With %d survivors per crash that's a fair bet for one or two — try more crashes, or a lower slider, and it stops holding." % survivors_wanted
-	else:
-		diversity = "[b]%s.[/b] No amount of breeding brought %s back. A parent can only pass on a color it has." % [
-			". ".join(lost_lines), "them" if lost_lines.size() > 1 else "it"]
+func _how() -> Array:
+	return [
+		LearnKit.heading("How it works"),
+		LearnKit.trio([
+			["dish-mix", "24 blobs", "8 of each color. They live a long time here."],
+			["snow", "The cold snap", "Everyone past your number dies, picked at random."],
+			["blob-g3", "The refill", "Survivors breed back to 24. Then you can go again."],
+		], 96),
+		LearnKit.heading("What to do"),
+		LearnKit.rich("[b]1.[/b]  Leave 4 survivors. Set off one cold snap and watch the refill.\n[b]2.[/b]  Do it again until a color disappears.\n[b]3.[/b]  Try 12 survivors, then 2. Compare.", 19),
+	]
 
-	var recovery := ""
-	if end_total >= p_max_pop - 2:
-		recovery = "The population is at [b]%d blobs[/b] — as big as it was before anything happened. It's carrying [b]%d of the original %d colors[/b]." % [
-			end_total, end_colors, before_colors]
-	else:
-		recovery = "The population was at [b]%d of %d[/b] when you stopped, carrying %d of the original %d colors." % [
-			end_total, p_max_pop, end_colors, before_colors]
-
-	return "[b]%d crash%s.[/b]\n\n%s\n\n%s\n\nNumbers bounce back. [b]Diversity doesn't[/b] — everything alive now descends from the few that made it, and their mix is the only mix there is. That's why biologists care about a species' lowest point, not its current headcount." % [
-		fire_count, "" if fire_count == 1 else "es", diversity, recovery]
-
-func start_simulation():
-	last_survivors = [0, 0, 0]
-	colors_lost_at = [-1, -1, -1]
-	super.start_simulation()
+func _why() -> Array:
+	return [
+		LearnKit.rich("A [b]bottleneck[/b] is drift at its most extreme. A fire, a drought, a disease or hunting kills most of a population in a short time. Those who live aren't better. They're a small random sample, and a small sample can't carry everything.", 19),
+		LearnKit.chart_crash(),
+		LearnKit.big("From then on, the survivors' mix [b]is[/b] the population's mix."),
+		LearnKit.beside("seal", "Northern elephant seals were hunted until only about 20 were left in the 1890s. Now there are well over 100,000, but they are still far less varied than southern elephant seals, which were never hunted that hard. The numbers came back. The variety didn't.", true, 150),
+		LearnKit.rich("Two things make it worse: fewer survivors, and being hit again. Even a useful version of a gene can be lost this way.", 19),
+		LearnKit.heading("Read more"),
+		LearnKit.links([
+			["Berkeley: Bottlenecks and founder effects", "https://evolution.berkeley.edu/bottlenecks-and-founder-effects"],
+			["OpenStax: Population genetics", "https://openstax.org/books/biology-ap-courses/pages/19-2-population-genetics"],
+			["Wikipedia: Genetic drift", "https://en.wikipedia.org/wiki/Genetic_drift"],
+		]),
+	]
